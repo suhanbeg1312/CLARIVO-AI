@@ -4,6 +4,9 @@ import type {
   ConfidenceTier,
   EvidenceVerificationStatus,
   ProjectSuggestion,
+  RequirementClassification,
+} from '../types/clarivo.ts';
+
 function findSourceDocumentForQuote(
   quote: string,
   rawInput?: string
@@ -86,7 +89,7 @@ function buildDefaultSuggestions(brief: AnalysisBrief): ProjectSuggestion[] {
   }
 
   return suggestions;
-} from '../types/clarivo.ts';
+}
 
 function normalizeForMatch(text: string): string {
   return text
