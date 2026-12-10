@@ -665,7 +665,7 @@ export function RiskRadar3D({
           <polygon
             points={polygonPoints}
             fill="rgba(214, 184, 124, 0.18)"
-            stroke="#D6B87C"
+            stroke="#FF7135"
             strokeWidth="2"
           />
           {dimensions.map((dim, i) => {
@@ -677,7 +677,7 @@ export function RiskRadar3D({
                 cx={pt.x}
                 cy={pt.y}
                 r={selected ? 5.5 : 4}
-                fill={selected ? '#F4F1EA' : '#D6B87C'}
+                fill={selected ? '#F7F5EE' : '#FF7135'}
                 onClick={() => onSelectAxis(i)}
                 className="cursor-pointer"
               />
@@ -700,12 +700,12 @@ export function RiskRadar3D({
 
       {/* Minimal non-occluding corner readout & reset view */}
       <div className="pointer-events-none absolute inset-x-3 top-2.5 flex items-center justify-between gap-2">
-        <div className="rounded-md bg-[#090A0D]/85 px-2.5 py-1 text-[11px] text-[#9BA1AC]">
+        <div className="rounded-md bg-[#080908]/85 px-2.5 py-1 text-[11px] text-[#9A9E96]">
           {hoveredDim ? (
             <span>
-              <span className="font-medium text-[#F4F1EA]">{hoveredDim.axis}</span>
+              <span className="font-medium text-[#F7F5EE]">{hoveredDim.axis}</span>
               <span className="mx-1.5 text-[#5E6573]">·</span>
-              <span className="font-mono font-semibold tabular-nums text-[#D6B87C]">
+              <span className="font-mono font-semibold tabular-nums text-[#FF7135]">
                 {hoveredDim.score}/100
               </span>
             </span>
@@ -718,7 +718,7 @@ export function RiskRadar3D({
           type="button"
           onClick={() => resetViewRef.current?.()}
           title="Reset 3D camera angle"
-          className="pointer-events-auto inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#12141A]/90 px-2.5 py-1 text-[11px] font-medium text-[#D5D1C8] transition-colors hover:border-[#D6B87C]/60 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap"
+          className="pointer-events-auto inline-flex items-center gap-1 rounded-md border border-white/10 bg-[#12141A]/90 px-2.5 py-1 text-[11px] font-medium text-[#F7F5EE] transition-colors hover:border-[#FF7135]/60 hover:text-[#FF7135] active:scale-[0.98] whitespace-nowrap"
         >
           <RotateCcw className="h-3 w-3" />
           Reset View

@@ -16,6 +16,7 @@ import { ClientPortalView } from './components/ClientPortalView.tsx';
 import { DashboardView } from './components/DashboardView.tsx';
 import { IntakeView, type PipelineProgressState } from './components/IntakeView.tsx';
 import { LandingPage } from './components/LandingPage.tsx';
+import { TransitionOverlay } from './components/TransitionOverlay.tsx';
 import type { WorkspaceTab } from './components/BriefWorkspace.tsx';
 
 const BriefWorkspace = lazy(() =>
@@ -61,6 +62,24 @@ export default function App() {
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null);
   const [initialBriefTab, setInitialBriefTab] = useState<WorkspaceTab>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+
+  const [isTransitioning, setIsTransitioning] = useState(false);
+  const [transitionTargetName, setTransitionTargetName] = useState('Workspace');
+
+  const triggerViewTransition = (targetName: string, action: () => void) => {
+    if (shouldReduceMotion) {
+      action();
+      return;
+    }
+    setTransitionTargetName(targetName);
+    setIsTransitioning(true);
+    window.setTimeout(() => {
+      action();
+    }, 450);
+    window.setTimeout(() => {
+      setIsTransitioning(false);
+    }, 950);
+  };
 
   // Firebase Auth & Cloud Sync state (optional for hackathon demo; zero login wall)
   const [user, setUser] = useState<User | null>(null);
@@ -164,30 +183,40 @@ export default function App() {
   };
 
   const openLanding = () => {
-    setActiveView('landing');
-    setAnalyzeError(null);
-    setMobileNavOpen(false);
-    window.scrollTo({ top: 0, behavior: 'auto' });
+    triggerViewTransition('Product Overview', () => {
+      setActiveView('landing');
+      setAnalyzeError(null);
+      setMobileNavOpen(false);
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    });
   };
 
   const openDashboard = () => {
-    setActiveView('dashboard');
-    setAnalyzeError(null);
-    setMobileNavOpen(false);
+    triggerViewTransition('Dashboard', () => {
+      setActiveView('dashboard');
+      setAnalyzeError(null);
+      setMobileNavOpen(false);
+    });
   };
 
   const openNewIntake = () => {
-    setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '' });
-    setAnalyzeError(null);
-    setActiveView('intake');
-    setMobileNavOpen(false);
+    triggerViewTransition('New Analysis', () => {
+      setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '' });
+      setAnalyzeError(null);
+      setActiveView('intake');
+      setMobileNavOpen(false);
+    });
   };
 
   const openProject = (projectId: string, tab: WorkspaceTab = 'overview') => {
-    setActiveProjectId(projectId);
-    setInitialBriefTab(tab);
-    setActiveView('brief');
-    setMobileNavOpen(false);
+    const proj = projects.find((p) => p.id === projectId);
+    const title = proj ? proj.brief.projectTitle : 'Project Brief';
+    triggerViewTransition(title, () => {
+      setActiveProjectId(projectId);
+      setInitialBriefTab(tab);
+      setActiveView('brief');
+      setMobileNavOpen(false);
+    });
   };
 
   const handleDeleteProject = async (projectId: string) => {
@@ -504,7 +533,7 @@ export default function App() {
       {user ? (
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="flex min-w-0 items-center gap-1.5 text-[#D6B87C]">
+            <span className="flex min-w-0 items-center gap-1.5 text-[#FF7135]">
               <Cloud className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate font-medium">
                 {user.email || user.displayName || 'Cloud Synced'}
@@ -514,7 +543,7 @@ export default function App() {
               type="button"
               onClick={handleSignOut}
               title="Sign out of cloud sync"
-              className="rounded p-1 text-[#8C93A0] hover:bg-[#181B21] hover:text-[#F4F1EA]"
+              className="rounded p-1 text-[#9A9E96] hover:bg-[#181B21] hover:text-[#F7F5EE]"
             >
               <LogOut className="h-3.5 w-3.5" />
             </button>
@@ -529,14 +558,14 @@ export default function App() {
         </div>
       ) : (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-xs text-[#8C93A0]">
+          <div className="flex items-center gap-1.5 text-xs text-[#9A9E96]">
             <CloudOff className="h-3.5 w-3.5 shrink-0" />
             <span>Local workspace mode</span>
           </div>
           <button
             type="button"
             onClick={handleSignIn}
-            className="w-full rounded-lg border border-[#2B2F38] bg-[#14171C] px-3 py-1.5 text-xs font-medium text-[#E5E0D5] transition-colors hover:border-[#D6B87C]/60 hover:text-[#D6B87C]"
+            className="w-full rounded-lg border border-[#2B2F38] bg-[#14171C] px-3 py-1.5 text-xs font-medium text-[#F7F5EE] transition-colors hover:border-[#FF7135]/60 hover:text-[#FF7135]"
           >
             Sign in for Cloud Sync
           </button>
@@ -554,23 +583,27 @@ export default function App() {
 
   if (activeView === 'landing') {
     return (
-      <LandingPage
-        user={user}
-        projectCount={projects.length}
-        onAnalyzeProject={openNewIntake}
-        onOpenWorkspace={openDashboard}
-        onSignIn={async () => {
-          const signedIn = await handleSignIn();
-          if (signedIn) {
-            setActiveView('dashboard');
-          }
-        }}
-      />
+      <>
+        <TransitionOverlay isTransitioning={isTransitioning} targetViewName={transitionTargetName} />
+        <LandingPage
+          user={user}
+          projectCount={projects.length}
+          onAnalyzeProject={openNewIntake}
+          onOpenWorkspace={openDashboard}
+          onSignIn={async () => {
+            const signedIn = await handleSignIn();
+            if (signedIn) {
+              setActiveView('dashboard');
+            }
+          }}
+        />
+      </>
     );
   }
 
   return (
-    <div className="relative flex min-h-screen bg-spatial-canvas text-[#F4F1EA]">
+    <div className="relative flex min-h-screen bg-spatial-canvas text-[#F7F5EE]">
+      <TransitionOverlay isTransitioning={isTransitioning} targetViewName={transitionTargetName} />
       {/* Subtle architectural top perspective grid */}
       <div
         aria-hidden="true"
@@ -622,18 +655,18 @@ export default function App() {
                 width="20"
                 height="20"
                 rx="4"
-                stroke="#D6B87C"
+                stroke="#FF7135"
                 strokeWidth="1.75"
               />
               <path
                 d="M15.5 8.5A5 5 0 1 0 15.5 15.5"
-                stroke="#F4F1EA"
+                stroke="#F7F5EE"
                 strokeWidth="1.75"
                 strokeLinecap="round"
               />
-              <circle cx="15.5" cy="12" r="1.5" fill="#D6B87C" />
+              <circle cx="15.5" cy="12" r="1.5" fill="#FF7135" />
             </svg>
-            <span className="font-display text-lg font-semibold tracking-[0.06em] text-[#F4F1EA] whitespace-nowrap">
+            <span className="font-display text-lg font-semibold tracking-[0.06em] text-[#F7F5EE] whitespace-nowrap">
               CLARIVO
             </span>
           </button>
@@ -646,8 +679,8 @@ export default function App() {
               onClick={openDashboard}
               className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all active:scale-[0.985] whitespace-nowrap ${
                 activeView === 'dashboard'
-                  ? 'bg-[#171A22] text-[#D6B87C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                  : 'text-[#9BA1AC] hover:bg-[#13161D] hover:text-[#F4F1EA]'
+                  ? 'bg-[#171A22] text-[#FF7135] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                  : 'text-[#9A9E96] hover:bg-[#13161D] hover:text-[#F7F5EE]'
               }`}
             >
               <LayoutDashboard className="h-4 w-4 shrink-0" />
@@ -659,8 +692,8 @@ export default function App() {
               onClick={openNewIntake}
               className={`flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-all active:scale-[0.985] whitespace-nowrap ${
                 activeView === 'intake'
-                  ? 'bg-[#171A22] text-[#D6B87C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                  : 'text-[#9BA1AC] hover:bg-[#13161D] hover:text-[#F4F1EA]'
+                  ? 'bg-[#171A22] text-[#FF7135] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                  : 'text-[#9A9E96] hover:bg-[#13161D] hover:text-[#F7F5EE]'
               }`}
             >
               <FilePlus2 className="h-4 w-4 shrink-0" />
@@ -670,7 +703,7 @@ export default function App() {
             <button
               type="button"
               onClick={openLanding}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#9BA1AC] transition-all hover:bg-[#13161D] hover:text-[#F4F1EA] active:scale-[0.985] whitespace-nowrap"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-[#9A9E96] transition-all hover:bg-[#13161D] hover:text-[#F7F5EE] active:scale-[0.985] whitespace-nowrap"
             >
               <Compass className="h-4 w-4 shrink-0" />
               Product Overview
@@ -701,15 +734,15 @@ export default function App() {
                       onClick={() => openProject(p.id)}
                       className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
                         isCurrent
-                          ? 'bg-[#181B21] text-[#F4F1EA] font-medium'
-                          : 'text-[#9BA1AC] hover:bg-[#14171C] hover:text-[#F4F1EA]'
+                          ? 'bg-[#181B21] text-[#F7F5EE] font-medium'
+                          : 'text-[#9A9E96] hover:bg-[#14171C] hover:text-[#F7F5EE]'
                       }`}
                     >
                       <span className="flex min-w-0 items-center gap-2">
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#D6B87C]/80" />
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#FF7135]/80" />
                         <span className="truncate">{p.brief.projectTitle}</span>
                       </span>
-                      <span className="font-mono text-[11px] tabular-nums text-[#8C93A0] shrink-0">
+                      <span className="font-mono text-[11px] tabular-nums text-[#9A9E96] shrink-0">
                         {live}
                       </span>
                     </button>
@@ -730,16 +763,16 @@ export default function App() {
             className="fixed inset-0 bg-black/70"
             onClick={() => setMobileNavOpen(false)}
           />
-          <div className="relative z-10 flex w-72 flex-col border-r border-[#20232A] bg-[#0E1013]">
+          <div className="relative z-10 flex w-72 flex-col border-r border-[#22251F] bg-[#0E1013]">
             <div className="flex-1 overflow-y-auto p-5">
               <div className="flex items-center justify-between border-b border-[#1E2128] pb-4">
-                <span className="font-display text-lg font-semibold tracking-[0.06em] text-[#F4F1EA]">
+                <span className="font-display text-lg font-semibold tracking-[0.06em] text-[#F7F5EE]">
                   CLARIVO
                 </span>
                 <button
                   type="button"
                   onClick={() => setMobileNavOpen(false)}
-                  className="rounded-md p-1.5 text-[#9BA1AC] hover:text-[#F4F1EA]"
+                  className="rounded-md p-1.5 text-[#9A9E96] hover:text-[#F7F5EE]"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -748,25 +781,25 @@ export default function App() {
                 <button
                   type="button"
                   onClick={openDashboard}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#E5E0D5] hover:bg-[#181B21]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#F7F5EE] hover:bg-[#181B21]"
                 >
-                  <LayoutDashboard className="h-4 w-4 text-[#D6B87C]" />
+                  <LayoutDashboard className="h-4 w-4 text-[#FF7135]" />
                   Dashboard
                 </button>
                 <button
                   type="button"
                   onClick={openNewIntake}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#E5E0D5] hover:bg-[#181B21]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#F7F5EE] hover:bg-[#181B21]"
                 >
-                  <FilePlus2 className="h-4 w-4 text-[#D6B87C]" />
+                  <FilePlus2 className="h-4 w-4 text-[#FF7135]" />
                   New Analysis
                 </button>
                 <button
                   type="button"
                   onClick={openLanding}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#9BA1AC] hover:bg-[#181B21] hover:text-[#F4F1EA]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium text-[#9A9E96] hover:bg-[#181B21] hover:text-[#F7F5EE]"
                 >
-                  <Compass className="h-4 w-4 text-[#D6B87C]" />
+                  <Compass className="h-4 w-4 text-[#FF7135]" />
                   Product Overview
                 </button>
               </div>
@@ -780,10 +813,10 @@ export default function App() {
                         key={p.id}
                         type="button"
                         onClick={() => openProject(p.id)}
-                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-[#9BA1AC] hover:bg-[#181B21] hover:text-[#F4F1EA]"
+                        className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-xs text-[#9A9E96] hover:bg-[#181B21] hover:text-[#F7F5EE]"
                       >
                         <span className="truncate">{p.brief.projectTitle}</span>
-                        <span className="font-mono tabular-nums text-[#D6B87C]">
+                        <span className="font-mono tabular-nums text-[#FF7135]">
                           {computeLiveReadiness(p.brief).adjustedScore}
                         </span>
                       </button>
@@ -799,35 +832,35 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="relative z-10 flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] bg-[#090A0D]/95 px-4 sm:px-8">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] bg-[#080908]/95 px-4 sm:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
               aria-label="Open navigation"
-              className="rounded-lg p-2 text-[#9BA1AC] hover:bg-[#16181D] hover:text-[#F4F1EA] lg:hidden"
+              className="rounded-lg p-2 text-[#9A9E96] hover:bg-[#16181D] hover:text-[#F7F5EE] lg:hidden"
             >
               <Menu className="h-5 w-5" />
             </button>
 
-            <div className="flex min-w-0 items-center gap-2 text-xs text-[#8C93A0]">
+            <div className="flex min-w-0 items-center gap-2 text-xs text-[#9A9E96]">
               <button
                 type="button"
                 onClick={openDashboard}
-                className="font-display font-semibold tracking-wider text-[#F4F1EA] hover:text-[#D6B87C] whitespace-nowrap lg:hidden"
+                className="font-display font-semibold tracking-wider text-[#F7F5EE] hover:text-[#FF7135] whitespace-nowrap lg:hidden"
               >
                 CLARIVO
               </button>
               <span className="lg:hidden" aria-hidden="true">
                 /
               </span>
-              <span className="hidden font-medium text-[#8C93A0] lg:inline whitespace-nowrap">
+              <span className="hidden font-medium text-[#9A9E96] lg:inline whitespace-nowrap">
                 Workspace
               </span>
               <span className="hidden lg:inline" aria-hidden="true">
                 /
               </span>
-              <span className="truncate font-medium text-[#E5E0D5]">
+              <span className="truncate font-medium text-[#F7F5EE]">
                 {breadcrumbLabel}
               </span>
             </div>
@@ -838,7 +871,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={openNewIntake}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3.5 py-2 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3.5 py-2 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
               >
                 <FilePlus2 className="h-3.5 w-3.5" />
                 New Analysis
@@ -891,7 +924,7 @@ export default function App() {
               {activeView === 'brief' && activeProject && (
                 <Suspense
                   fallback={
-                    <div className="surface-tactile rounded-xl p-8 text-sm text-[#8C93A0]">
+                    <div className="surface-tactile rounded-xl p-8 text-sm text-[#9A9E96]">
                       Loading Brief Workspace...
                     </div>
                   }

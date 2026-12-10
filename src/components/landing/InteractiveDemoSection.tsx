@@ -73,19 +73,19 @@ export function InteractiveDemoSection({
       {/* Demo Bar Header */}
       <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#8C93A0]">
-            <span className="font-medium text-[#D6B87C]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
+            <span className="font-medium text-[#FF7135]">
               Interactive Local Demonstration
             </span>
             <span aria-hidden="true">·</span>
             <span>{demoBrief.clientName}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-mono tabular-nums text-[#E5E0D5]">
+            <span className="font-mono tabular-nums text-[#F7F5EE]">
               Readiness {liveReadiness.adjustedScore}/100
               {liveReadiness.delta > 0 && ` (+${liveReadiness.delta})`}
             </span>
           </div>
-          <h3 className="mt-1 font-display text-xl font-semibold text-[#F4F1EA]">
+          <h3 className="mt-1 font-display text-xl font-semibold text-[#F7F5EE]">
             {demoBrief.projectTitle}
           </h3>
         </div>
@@ -94,7 +94,7 @@ export function InteractiveDemoSection({
           <button
             type="button"
             onClick={resetDemo}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#9BA1AC] transition-colors hover:border-white/20 hover:text-[#F4F1EA] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#9A9E96] transition-colors hover:border-white/20 hover:text-[#F7F5EE] whitespace-nowrap shrink-0"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Reset Demo
@@ -102,7 +102,7 @@ export function InteractiveDemoSection({
           <button
             type="button"
             onClick={onStartAnalyzing}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3.5 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3.5 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             Analyze Your Own Brief
             <ArrowRight className="h-3.5 w-3.5" />
@@ -130,8 +130,8 @@ export function InteractiveDemoSection({
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
                 activeTab === tab.id
-                  ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]'
-                  : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                  ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]'
+                  : 'text-[#9A9E96] hover:text-[#F7F5EE]'
               }`}
             >
               {tab.label}
@@ -158,7 +158,7 @@ export function InteractiveDemoSection({
             >
               <div className="space-y-4 lg:col-span-7">
                 <div>
-                  <h4 className="text-xs font-medium text-[#D6B87C]">
+                  <h4 className="text-xs font-medium text-[#FF7135]">
                     Executive Brief
                   </h4>
                   <p className="mt-1.5 text-sm leading-relaxed text-[#C9C5BC]">
@@ -167,10 +167,10 @@ export function InteractiveDemoSection({
                 </div>
 
                 <div className="border-t border-white/[0.06] pt-4">
-                  <h4 className="text-xs font-medium text-[#D6B87C]">
+                  <h4 className="text-xs font-medium text-[#FF7135]">
                     Project Objectives
                   </h4>
-                  <ul className="mt-2 space-y-1.5 text-xs text-[#D5D1C8]">
+                  <ul className="mt-2 space-y-1.5 text-xs text-[#F7F5EE]">
                     {demoBrief.projectObjectives.map((obj, idx) => (
                       <li key={idx} className="leading-relaxed">
                         <span className="font-mono text-[#7B8290]">
@@ -184,7 +184,7 @@ export function InteractiveDemoSection({
 
                 <div className="grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
                   <div>
-                    <h4 className="text-xs font-medium text-[#D6B87C]">In Scope</h4>
+                    <h4 className="text-xs font-medium text-[#FF7135]">In Scope</h4>
                     <ul className="mt-2 space-y-1.5 text-xs text-[#B6BCC8]">
                       {demoBrief.inScope.map((item, i) => (
                         <li key={i}>— {item}</li>
@@ -192,10 +192,10 @@ export function InteractiveDemoSection({
                     </ul>
                   </div>
                   <div>
-                    <h4 className="text-xs font-medium text-[#8C93A0]">
+                    <h4 className="text-xs font-medium text-[#9A9E96]">
                       Out of Scope / Phase 2
                     </h4>
-                    <ul className="mt-2 space-y-1.5 text-xs text-[#8C93A0]">
+                    <ul className="mt-2 space-y-1.5 text-xs text-[#9A9E96]">
                       {demoBrief.outOfScope.map((item, i) => (
                         <li key={i}>— {item}</li>
                       ))}
@@ -206,15 +206,15 @@ export function InteractiveDemoSection({
 
               <div className="space-y-4 rounded-xl border border-white/[0.06] bg-[#0E1015] p-5 lg:col-span-5">
                 <div className="flex items-baseline justify-between">
-                  <span className="text-xs font-medium text-[#E5E0D5]">
+                  <span className="text-xs font-medium text-[#F7F5EE]">
                     Live Readiness Breakdown
                   </span>
-                  <span className="font-mono text-lg font-semibold tabular-nums text-[#D6B87C]">
+                  <span className="font-mono text-lg font-semibold tabular-nums text-[#FF7135]">
                     {liveReadiness.adjustedScore}/100
                   </span>
                 </div>
 
-                <p className="text-xs leading-relaxed text-[#8C93A0]">
+                <p className="text-xs leading-relaxed text-[#9A9E96]">
                   {demoBrief.readinessRationale}
                 </p>
 
@@ -227,14 +227,14 @@ export function InteractiveDemoSection({
                   ].map((m) => (
                     <div key={m.label}>
                       <div className="flex items-center justify-between text-xs">
-                        <span className="text-[#9BA1AC]">{m.label}</span>
-                        <span className="font-mono tabular-nums text-[#E5E0D5]">
+                        <span className="text-[#9A9E96]">{m.label}</span>
+                        <span className="font-mono tabular-nums text-[#F7F5EE]">
                           {m.value}/100
                         </span>
                       </div>
                       <div className="surface-well mt-1 h-1.5 overflow-hidden rounded-full">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#E3C88E] transition-all duration-300"
+                          className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#FF7135] transition-all duration-300"
                           style={{ width: `${m.value}%` }}
                         />
                       </div>
@@ -262,24 +262,24 @@ export function InteractiveDemoSection({
                     className="flex flex-col gap-3 rounded-xl border border-white/[0.06] bg-[#0E1015] p-4 sm:flex-row sm:items-start sm:justify-between"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#8C93A0]">
-                        <span className="font-medium text-[#E5E0D5]">
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
+                        <span className="font-medium text-[#F7F5EE]">
                           {req.priority}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span>{req.category}</span>
                         <span aria-hidden="true">·</span>
-                        <span className={isApproved ? 'text-emerald-400' : 'text-[#D6B87C]'}>
+                        <span className={isApproved ? 'text-emerald-400' : 'text-[#FF7135]'}>
                           {isApproved ? 'Approved' : 'Pending Review'}
                         </span>
                       </div>
-                      <h4 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                      <h4 className="mt-1 text-sm font-semibold text-[#F7F5EE]">
                         {req.title}
                       </h4>
                       <p className="mt-1 text-xs leading-relaxed text-[#A3A9B5]">
                         {req.description}
                       </p>
-                      <p className="mt-2 text-xs italic text-[#8C93A0]">
+                      <p className="mt-2 text-xs italic text-[#9A9E96]">
                         Evidence: &ldquo;{req.evidenceQuote}&rdquo;
                       </p>
                     </div>
@@ -290,7 +290,7 @@ export function InteractiveDemoSection({
                       className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap shrink-0 ${
                         isApproved
                           ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-300'
-                          : 'border-white/10 bg-[#14171D] text-[#D5D1C8] hover:border-[#D6B87C]/50 hover:text-[#D6B87C]'
+                          : 'border-white/10 bg-[#050605] text-[#F7F5EE] hover:border-[#FF7135]/50 hover:text-[#FF7135]'
                       }`}
                     >
                       <Check className="h-3.5 w-3.5" />
@@ -318,19 +318,19 @@ export function InteractiveDemoSection({
                 >
                   <div>
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-[#8C93A0]">{risk.dimension}</span>
+                      <span className="text-[#9A9E96]">{risk.dimension}</span>
                       <span
                         className={`inline-flex items-center gap-1 font-medium ${
                           risk.severity === 'High'
                             ? 'text-[#E07A5F]'
-                            : 'text-[#D6B87C]'
+                            : 'text-[#FF7135]'
                         }`}
                       >
                         <ShieldAlert className="h-3.5 w-3.5" />
                         {risk.severity}
                       </span>
                     </div>
-                    <h4 className="mt-2 text-sm font-semibold text-[#F4F1EA]">
+                    <h4 className="mt-2 text-sm font-semibold text-[#F7F5EE]">
                       {risk.title}
                     </h4>
                     <p className="mt-1.5 text-xs leading-relaxed text-[#A3A9B5]">
@@ -363,23 +363,23 @@ export function InteractiveDemoSection({
                   >
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#8C93A0]">
+                        <div className="flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
                           <span className="font-mono font-semibold text-[#E07A5F]">
                             {q.priority}
                           </span>
                           <span aria-hidden="true">·</span>
                           <span>Ask {q.targetStakeholder}</span>
                           <span aria-hidden="true">·</span>
-                          <span className={isAnswered ? 'text-emerald-400' : 'text-[#D6B87C]'}>
+                          <span className={isAnswered ? 'text-emerald-400' : 'text-[#FF7135]'}>
                             {isAnswered ? 'Response Logged' : 'Awaiting Client'}
                           </span>
                         </div>
-                        <h4 className="mt-1 text-sm font-medium text-[#F4F1EA]">
+                        <h4 className="mt-1 text-sm font-medium text-[#F7F5EE]">
                           {q.question}
                         </h4>
-                        <p className="mt-1 text-xs text-[#9BA1AC]">{q.context}</p>
+                        <p className="mt-1 text-xs text-[#9A9E96]">{q.context}</p>
                         {q.answerNotes && (
-                          <p className="mt-2.5 rounded-lg border border-white/[0.06] bg-[#14171D] px-3 py-2 text-xs text-[#D6B87C]">
+                          <p className="mt-2.5 rounded-lg border border-white/[0.06] bg-[#050605] px-3 py-2 text-xs text-[#FF7135]">
                             Client response: {q.answerNotes}
                           </p>
                         )}
@@ -388,7 +388,7 @@ export function InteractiveDemoSection({
                       <button
                         type="button"
                         onClick={() => toggleQuestionResponse(q.id)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#14171D] px-3 py-1.5 text-xs font-medium text-[#D5D1C8] transition-colors hover:border-[#D6B87C]/50 hover:text-[#D6B87C] whitespace-nowrap shrink-0"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#050605] px-3 py-1.5 text-xs font-medium text-[#F7F5EE] transition-colors hover:border-[#FF7135]/50 hover:text-[#FF7135] whitespace-nowrap shrink-0"
                       >
                         <MessageSquareText className="h-3.5 w-3.5" />
                         {isAnswered ? 'Clear Sample Answer' : 'Simulate Answer'}

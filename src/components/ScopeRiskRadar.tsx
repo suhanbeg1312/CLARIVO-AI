@@ -100,18 +100,18 @@ export function ScopeRiskRadar({
       <SpatialCard tiltIntensity="none" className="p-6 lg:col-span-5">
         <div className="flex items-baseline justify-between gap-4">
           <div>
-            <h3 className="font-display text-base font-semibold text-[#F4F1EA]">
+            <h3 className="font-display text-base font-semibold text-[#F7F5EE]">
               3D Scope Risk Radar
             </h3>
-            <p className="mt-1 text-xs text-[#8C93A0]">
+            <p className="mt-1 text-xs text-[#9A9E96]">
               Orbit the model or select an axis to inspect exposure drivers.
             </p>
           </div>
           <div className="text-right shrink-0">
-            <span className="font-mono text-lg font-semibold tabular-nums text-[#D6B87C]">
+            <span className="font-mono text-lg font-semibold tabular-nums text-[#FF7135]">
               {avgRisk}
             </span>
-            <span className="ml-1 text-xs text-[#8C93A0]">avg risk</span>
+            <span className="ml-1 text-xs text-[#9A9E96]">avg risk</span>
           </div>
         </div>
 
@@ -142,8 +142,8 @@ export function ScopeRiskRadar({
                 onClick={() => setSelectedAxisIndex(idx)}
                 className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-left text-[11px] transition-all active:scale-[0.98] ${
                   isSelected
-                    ? 'border-[#D6B87C]/60 bg-[#1B1E26] text-[#F4F1EA]'
-                    : 'border-white/5 bg-[#0D0F14] text-[#8C93A0] hover:border-white/15 hover:text-[#E5E0D5]'
+                    ? 'border-[#FF7135]/60 bg-[#1B1E26] text-[#F7F5EE]'
+                    : 'border-white/5 bg-[#0D0F14] text-[#9A9E96] hover:border-white/15 hover:text-[#F7F5EE]'
                 }`}
               >
                 <span className="truncate">{dim.axis}</span>
@@ -152,8 +152,8 @@ export function ScopeRiskRadar({
                     dim.score >= 70
                       ? 'text-[#E07A5F]'
                       : isSelected
-                        ? 'text-[#D6B87C]'
-                        : 'text-[#9BA1AC]'
+                        ? 'text-[#FF7135]'
+                        : 'text-[#9A9E96]'
                   }`}
                 >
                   {dim.score}
@@ -166,12 +166,12 @@ export function ScopeRiskRadar({
         {activeDim && (
           <div className="mt-4 border-t border-white/8 pt-4">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[#F4F1EA]">{activeDim.axis}</span>
-              <span className="font-mono font-semibold tabular-nums text-[#D6B87C]">
+              <span className="font-medium text-[#F7F5EE]">{activeDim.axis}</span>
+              <span className="font-mono font-semibold tabular-nums text-[#FF7135]">
                 {activeDim.score} / 100
               </span>
             </div>
-            <p className="mt-1.5 text-xs leading-relaxed text-[#9BA1AC]">
+            <p className="mt-1.5 text-xs leading-relaxed text-[#9A9E96]">
               {activeDim.summary}
             </p>
           </div>
@@ -184,17 +184,17 @@ export function ScopeRiskRadar({
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h3 className="font-display text-base font-semibold text-[#F4F1EA]">
+            <h3 className="font-display text-base font-semibold text-[#F7F5EE]">
               Risk Register &amp; Mitigations
             </h3>
-            <p className="mt-1 text-xs text-[#8C93A0]">
+            <p className="mt-1 text-xs text-[#9A9E96]">
               Edit, approve, or dismiss AI-flagged scope risks before client sign-off.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setShowAddForm((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#171A21] px-3 py-1.5 text-xs font-medium text-[#E5E0D5] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#171A21] px-3 py-1.5 text-xs font-medium text-[#F7F5EE] transition-all hover:border-[#FF7135]/50 hover:text-[#FF7135] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Risk
@@ -212,13 +212,13 @@ export function ScopeRiskRadar({
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
                 placeholder="Risk title"
-                className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] placeholder:text-[#666C78] focus:border-[#D6B87C] focus:outline-none"
+                className="sm:col-span-2 rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] placeholder:text-[#666C78] focus:border-[#FF7135] focus:outline-none"
                 required
               />
               <select
                 value={newSeverity}
                 onChange={(e) => setNewSeverity(e.target.value as ImpactLevel)}
-                className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
               >
                 <option value="High">High Severity</option>
                 <option value="Medium">Medium Severity</option>
@@ -229,7 +229,7 @@ export function ScopeRiskRadar({
               <select
                 value={newDimension}
                 onChange={(e) => setNewDimension(e.target.value)}
-                className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
               >
                 {dimensions.map((d) => (
                   <option key={d.axis} value={d.axis}>
@@ -242,7 +242,7 @@ export function ScopeRiskRadar({
                 value={newMitigation}
                 onChange={(e) => setNewMitigation(e.target.value)}
                 placeholder="Proposed mitigation plan"
-                className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] placeholder:text-[#666C78] focus:border-[#D6B87C] focus:outline-none"
+                className="sm:col-span-2 rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] placeholder:text-[#666C78] focus:border-[#FF7135] focus:outline-none"
                 required
               />
             </div>
@@ -250,13 +250,13 @@ export function ScopeRiskRadar({
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
-                className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                className="rounded-lg px-3 py-1.5 text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E] hover:bg-[#E2C790]"
+                className="rounded-lg bg-[#FF7135] px-3.5 py-1.5 text-xs font-semibold text-[#080908] hover:bg-[#E2C790]"
               >
                 Save Risk
               </button>
@@ -264,9 +264,9 @@ export function ScopeRiskRadar({
           </form>
         )}
 
-        <div className="mt-5 divide-y divide-[#20232A]">
+        <div className="mt-5 divide-y divide-[#22251F]">
           {risks.length === 0 ? (
-            <p className="py-8 text-center text-sm text-[#8C93A0]">
+            <p className="py-8 text-center text-sm text-[#9A9E96]">
               No specific risk entries generated. Use Add Risk to log one manually.
             </p>
           ) : (
@@ -287,7 +287,7 @@ export function ScopeRiskRadar({
                         value={draftTitle}
                         onChange={(e) => setDraftTitle(e.target.value)}
                         placeholder="Risk title"
-                        className="w-full rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                        className="w-full rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                       />
                       <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                         <input
@@ -295,12 +295,12 @@ export function ScopeRiskRadar({
                           value={draftDimension}
                           onChange={(e) => setDraftDimension(e.target.value)}
                           placeholder="Dimension"
-                          className="rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                          className="rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                         />
                         <select
                           value={draftSeverity}
                           onChange={(e) => setDraftSeverity(e.target.value as ImpactLevel)}
-                          className="rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                          className="rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                         >
                           <option value="High">High Severity</option>
                           <option value="Medium">Medium Severity</option>
@@ -309,7 +309,7 @@ export function ScopeRiskRadar({
                         <select
                           value={draftLikelihood}
                           onChange={(e) => setDraftLikelihood(e.target.value as ImpactLevel)}
-                          className="rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                          className="rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                         >
                           <option value="High">High Likelihood</option>
                           <option value="Medium">Medium Likelihood</option>
@@ -321,27 +321,27 @@ export function ScopeRiskRadar({
                         value={draftMitigation}
                         onChange={(e) => setDraftMitigation(e.target.value)}
                         placeholder="Mitigation plan"
-                        className="w-full rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                        className="w-full rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                       />
                       <input
                         type="text"
                         value={draftEvidence}
                         onChange={(e) => setDraftEvidence(e.target.value)}
                         placeholder="Supporting evidence quote"
-                        className="w-full rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                        className="w-full rounded-lg border border-[#2B2F38] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                       />
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-md px-2.5 py-1 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                          className="rounded-md px-2.5 py-1 text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => commitEdit(risk.id)}
-                          className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                          className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                         >
                           Save
                         </button>
@@ -350,7 +350,7 @@ export function ScopeRiskRadar({
                   ) : (
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
                           <span>{risk.dimension}</span>
                           <span aria-hidden="true">·</span>
                           <span
@@ -358,8 +358,8 @@ export function ScopeRiskRadar({
                               risk.severity === 'High'
                                 ? 'font-medium text-[#E07A5F]'
                                 : risk.severity === 'Medium'
-                                  ? 'text-[#D6B87C]'
-                                  : 'text-[#9BA1AC]'
+                                  ? 'text-[#FF7135]'
+                                  : 'text-[#9A9E96]'
                             }
                           >
                             {risk.severity} severity
@@ -372,8 +372,8 @@ export function ScopeRiskRadar({
                               risk.status === 'approved'
                                 ? 'text-emerald-400'
                                 : risk.status === 'rejected'
-                                  ? 'text-[#8C93A0]'
-                                  : 'text-[#D6B87C]'
+                                  ? 'text-[#9A9E96]'
+                                  : 'text-[#FF7135]'
                             }
                           >
                             {risk.status === 'approved'
@@ -384,7 +384,7 @@ export function ScopeRiskRadar({
                           </span>
                         </div>
 
-                        <h4 className="mt-1 text-sm font-medium text-[#F4F1EA]">
+                        <h4 className="mt-1 text-sm font-medium text-[#F7F5EE]">
                           {risk.title}
                         </h4>
                         <p className="mt-1 text-xs leading-relaxed text-[#A3A9B5]">
@@ -396,7 +396,7 @@ export function ScopeRiskRadar({
                             <button
                               type="button"
                               onClick={() => onInspectEvidence(risk.evidenceQuote)}
-                              className="text-[11px] font-medium text-[#D6B87C] hover:underline"
+                              className="text-[11px] font-medium text-[#FF7135] hover:underline"
                             >
                               Verify in source
                             </button>
@@ -409,7 +409,7 @@ export function ScopeRiskRadar({
                           type="button"
                           onClick={() => startEditing(risk)}
                           title="Edit risk"
-                          className="rounded-md p-1.5 text-[#8C93A0] transition-colors hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                          className="rounded-md p-1.5 text-[#9A9E96] transition-colors hover:bg-[#191B16] hover:text-[#F7F5EE]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -425,7 +425,7 @@ export function ScopeRiskRadar({
                           className={`rounded-md p-1.5 transition-colors ${
                             risk.status === 'approved'
                               ? 'bg-emerald-500/15 text-emerald-400'
-                              : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                              : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                           }`}
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -441,8 +441,8 @@ export function ScopeRiskRadar({
                           title={risk.status === 'rejected' ? 'Restore risk' : 'Dismiss risk'}
                           className={`rounded-md p-1.5 transition-colors ${
                             risk.status === 'rejected'
-                              ? 'bg-[#23262D] text-[#F4F1EA]'
-                              : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                              ? 'bg-[#191B16] text-[#F7F5EE]'
+                              : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-[#E07A5F]'
                           }`}
                         >
                           {risk.status === 'rejected' ? (

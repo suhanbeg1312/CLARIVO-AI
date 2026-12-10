@@ -33,9 +33,9 @@ export class ErrorBoundary extends Component<
   render() {
     if (this.state.hasError) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#0B0C0E] px-6 text-[#F4F1EA]">
+        <div className="flex min-h-screen items-center justify-center bg-[#080908] px-6 text-[#F7F5EE]">
           <div className="w-full max-w-lg rounded-xl border border-[#2A2D36] bg-[#131519] p-6">
-            <div className="flex items-center gap-3 text-[#D6B87C]">
+            <div className="flex items-center gap-3 text-[#FF7135]">
               <AlertTriangle className="h-5 w-5 shrink-0" />
               <h1 className="font-display text-lg font-semibold">
                 CLARIVO encountered an unexpected state
@@ -45,14 +45,14 @@ export class ErrorBoundary extends Component<
               Your local workspace data remains safe. Reload the interface to continue.
             </p>
             {this.state.message && (
-              <pre className="mt-3 max-h-32 overflow-auto rounded-lg border border-[#23262D] bg-[#0B0C0E] p-3 font-mono text-xs text-[#8C93A0]">
+              <pre className="mt-3 max-h-32 overflow-auto rounded-lg border border-[#191B16] bg-[#080908] p-3 font-mono text-xs text-[#9A9E96]">
                 {this.state.message}
               </pre>
             )}
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#D6B87C] px-4 py-2 text-xs font-semibold text-[#0B0C0E] hover:bg-[#E3C88E]"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#FF7135] px-4 py-2 text-xs font-semibold text-[#080908] hover:bg-[#FF7135]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               Reload Workspace

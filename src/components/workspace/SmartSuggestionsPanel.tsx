@@ -47,15 +47,15 @@ export function SmartSuggestionsPanel({
     <SpatialCard tiltIntensity="none" className="p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-3.5">
         <div className="flex items-center gap-2">
-          <Lightbulb className="h-4 w-4 text-[#D6B87C]" />
-          <h3 className="font-display text-base font-semibold text-[#F4F1EA]">
+          <Lightbulb className="h-4 w-4 text-[#FF7135]" />
+          <h3 className="font-display text-base font-semibold text-[#F7F5EE]">
             Recommended Next Actions
           </h3>
         </div>
         <button
           type="button"
           onClick={() => setShowAdd((prev) => !prev)}
-          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#12151D] px-2.5 py-1 text-xs font-medium text-[#D5D1C8] hover:border-[#D6B87C]/50 hover:text-[#D6B87C]"
+          className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#11130F] px-2.5 py-1 text-xs font-medium text-[#F7F5EE] hover:border-[#FF7135]/50 hover:text-[#FF7135]"
         >
           <Plus className="h-3 w-3" />
           Add Action
@@ -65,7 +65,7 @@ export function SmartSuggestionsPanel({
       {showAdd && (
         <form
           onSubmit={handleAdd}
-          className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.08] bg-[#0D1017] p-3.5 sm:grid-cols-12"
+          className="mt-4 grid grid-cols-1 gap-2.5 rounded-xl border border-white/[0.08] bg-[#050605] p-3.5 sm:grid-cols-12"
         >
           <input
             type="text"
@@ -73,21 +73,21 @@ export function SmartSuggestionsPanel({
             value={newTitle}
             onChange={(e) => setNewTitle(e.target.value)}
             placeholder="Next action title..."
-            className="surface-well rounded-lg px-3 py-1.5 text-xs text-[#F4F1EA] sm:col-span-5"
+            className="surface-well rounded-lg px-3 py-1.5 text-xs text-[#F7F5EE] sm:col-span-5"
           />
           <input
             type="text"
             value={newRationale}
             onChange={(e) => setNewRationale(e.target.value)}
             placeholder="Rationale..."
-            className="surface-well rounded-lg px-3 py-1.5 text-xs text-[#F4F1EA] sm:col-span-4"
+            className="surface-well rounded-lg px-3 py-1.5 text-xs text-[#F7F5EE] sm:col-span-4"
           />
           <select
             value={newCategory}
             onChange={(e) =>
               setNewCategory(e.target.value as ProjectSuggestion['category'])
             }
-            className="surface-well rounded-lg px-2.5 py-1.5 text-xs text-[#F4F1EA] sm:col-span-2"
+            className="surface-well rounded-lg px-2.5 py-1.5 text-xs text-[#F7F5EE] sm:col-span-2"
           >
             <option value="clarification">Clarification</option>
             <option value="architecture">Architecture</option>
@@ -96,7 +96,7 @@ export function SmartSuggestionsPanel({
           </select>
           <button
             type="submit"
-            className="rounded-lg bg-[#D6B87C] px-3 py-1.5 text-xs font-semibold text-[#090A0D] sm:col-span-1"
+            className="rounded-lg bg-[#FF7135] px-3 py-1.5 text-xs font-semibold text-[#080908] sm:col-span-1"
           >
             Add
           </button>
@@ -104,7 +104,7 @@ export function SmartSuggestionsPanel({
       )}
 
       {visible.length === 0 ? (
-        <p className="py-5 text-xs text-[#8C93A0]">
+        <p className="py-5 text-xs text-[#9A9E96]">
           All recommended discovery actions have been completed or dismissed.
         </p>
       ) : (
@@ -119,7 +119,7 @@ export function SmartSuggestionsPanel({
                       type="text"
                       value={draftTitle}
                       onChange={(e) => setDraftTitle(e.target.value)}
-                      className="surface-well w-full rounded-lg px-3 py-1.5 text-xs text-[#F4F1EA]"
+                      className="surface-well w-full rounded-lg px-3 py-1.5 text-xs text-[#F7F5EE]"
                     />
                     <input
                       type="text"
@@ -131,7 +131,7 @@ export function SmartSuggestionsPanel({
                       <button
                         type="button"
                         onClick={() => setEditingId(null)}
-                        className="px-2 py-1 text-[#8C93A0]"
+                        className="px-2 py-1 text-[#9A9E96]"
                       >
                         Cancel
                       </button>
@@ -144,7 +144,7 @@ export function SmartSuggestionsPanel({
                           });
                           setEditingId(null);
                         }}
-                        className="rounded bg-[#D6B87C] px-2.5 py-1 font-semibold text-[#090A0D]"
+                        className="rounded bg-[#FF7135] px-2.5 py-1 font-semibold text-[#080908]"
                       >
                         Save
                       </button>
@@ -154,10 +154,10 @@ export function SmartSuggestionsPanel({
                   <div className="flex items-start justify-between gap-3">
                     <div className={sug.status === 'done' ? 'opacity-50' : ''}>
                       <div className="flex items-center gap-2 text-[10px]">
-                        <span className="font-mono uppercase text-[#D6B87C]">
+                        <span className="font-mono uppercase text-[#FF7135]">
                           {sug.category}
                         </span>
-                        <span className="text-[#8C93A0]">· {sug.priority}</span>
+                        <span className="text-[#9A9E96]">· {sug.priority}</span>
                         {sug.status === 'done' && (
                           <span className="text-emerald-400">· Completed</span>
                         )}
@@ -165,13 +165,13 @@ export function SmartSuggestionsPanel({
                       <p
                         className={`mt-1 text-xs font-medium ${
                           sug.status === 'done'
-                            ? 'line-through text-[#8C93A0]'
-                            : 'text-[#F4F1EA]'
+                            ? 'line-through text-[#9A9E96]'
+                            : 'text-[#F7F5EE]'
                         }`}
                       >
                         {sug.title}
                       </p>
-                      <p className="mt-0.5 text-[11px] text-[#9BA1AC]">
+                      <p className="mt-0.5 text-[11px] text-[#9A9E96]">
                         {sug.rationale}
                       </p>
                     </div>
@@ -188,7 +188,7 @@ export function SmartSuggestionsPanel({
                         className={`rounded p-1.5 ${
                           sug.status === 'done'
                             ? 'bg-emerald-500/20 text-emerald-300'
-                            : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                            : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                         }`}
                       >
                         <Check className="h-3.5 w-3.5" />
@@ -201,7 +201,7 @@ export function SmartSuggestionsPanel({
                           setDraftRationale(sug.rationale);
                         }}
                         title="Edit action"
-                        className="rounded p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                        className="rounded p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -211,7 +211,7 @@ export function SmartSuggestionsPanel({
                           onUpdateSuggestion(sug.id, { status: 'dismissed' })
                         }
                         title="Dismiss suggestion"
-                        className="rounded p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-red-400"
+                        className="rounded p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-red-400"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

@@ -194,12 +194,12 @@ export function ClientPortalModal({
         <div className="flex items-start justify-between gap-4 border-b border-white/[0.08] pb-4">
           <div>
             <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-[#D6B87C]" />
-              <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+              <Shield className="h-4 w-4 text-[#FF7135]" />
+              <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                 Client Approval Portal
               </h2>
             </div>
-            <p className="mt-1 text-xs text-[#8C93A0]">
+            <p className="mt-1 text-xs text-[#9A9E96]">
               Share curated requirements &amp; questions with {brief.clientName}. Internal
               scope risks, conflicts, and private notes remain hidden.
             </p>
@@ -207,7 +207,7 @@ export function ClientPortalModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#8C93A0] hover:bg-white/5 hover:text-[#F4F1EA]"
+            className="rounded-lg p-1.5 text-[#9A9E96] hover:bg-white/5 hover:text-[#F7F5EE]"
           >
             <X className="h-4 w-4" />
           </button>
@@ -217,11 +217,11 @@ export function ClientPortalModal({
         <div className="mt-5 space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-xs text-[#8C93A0]">Link Expiry</label>
+              <label className="block text-xs text-[#9A9E96]">Link Expiry</label>
               <select
                 value={expiresInHours}
                 onChange={(e) => setExpiresInHours(Number(e.target.value))}
-                className="surface-well mt-1 w-full rounded-lg px-3 py-2 text-xs text-[#F4F1EA]"
+                className="surface-well mt-1 w-full rounded-lg px-3 py-2 text-xs text-[#F7F5EE]"
               >
                 <option value={24}>24 Hours</option>
                 <option value={72}>3 Days (72h)</option>
@@ -230,26 +230,26 @@ export function ClientPortalModal({
               </select>
             </div>
             <div className="rounded-lg border border-white/[0.06] bg-[#0B0E14] px-3 py-2 text-xs">
-              <span className="text-[#8C93A0]">Shared Requirements</span>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-[#D6B87C]">
+              <span className="text-[#9A9E96]">Shared Requirements</span>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[#FF7135]">
                 {selectedReqIds.length} / {brief.confirmedRequirements.length}
               </p>
             </div>
             <div className="rounded-lg border border-white/[0.06] bg-[#0B0E14] px-3 py-2 text-xs">
-              <span className="text-[#8C93A0]">Shared Questions</span>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-[#F4F1EA]">
+              <span className="text-[#9A9E96]">Shared Questions</span>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[#F7F5EE]">
                 {selectedQuestionIds.length} / {brief.prioritisedQuestions.length}
               </p>
             </div>
           </div>
 
           <details className="rounded-xl border border-white/[0.07] bg-[#0C0F16] p-3.5 text-xs">
-            <summary className="cursor-pointer font-medium text-[#E5E0D5]">
+            <summary className="cursor-pointer font-medium text-[#F7F5EE]">
               Customize shared requirements, questions &amp; change proposals
             </summary>
             <div className="mt-3 space-y-3">
               <div>
-                <p className="text-[11px] font-medium text-[#D6B87C]">Requirements</p>
+                <p className="text-[11px] font-medium text-[#FF7135]">Requirements</p>
                 <div className="mt-1.5 max-h-32 space-y-1 overflow-y-auto">
                   {brief.confirmedRequirements.map((r) => (
                     <label key={r.id} className="flex items-center gap-2 text-[#C9C5BC]">
@@ -263,7 +263,7 @@ export function ClientPortalModal({
                               : prev.filter((id) => id !== r.id)
                           )
                         }
-                        className="accent-[#D6B87C]"
+                        className="accent-[#FF7135]"
                       />
                       <span className="truncate">
                         {r.reqCode || r.id}: {r.title}
@@ -290,7 +290,7 @@ export function ClientPortalModal({
                               : prev.filter((id) => id !== q.id)
                           )
                         }
-                        className="accent-[#D6B87C]"
+                        className="accent-[#FF7135]"
                       />
                       <span className="truncate">
                         [{q.priority}] {q.question}
@@ -302,7 +302,7 @@ export function ClientPortalModal({
 
               {(brief.changeProposals || []).length > 0 && (
                 <div>
-                  <p className="text-[11px] font-medium text-[#D6B87C]">
+                  <p className="text-[11px] font-medium text-[#FF7135]">
                     Scope Change Proposals
                   </p>
                   <div className="mt-1.5 space-y-1">
@@ -318,7 +318,7 @@ export function ClientPortalModal({
                                 : prev.filter((id) => id !== c.id)
                             )
                           }
-                          className="accent-[#D6B87C]"
+                          className="accent-[#FF7135]"
                         />
                         <span className="truncate">{c.proposedChange}</span>
                       </label>
@@ -336,7 +336,7 @@ export function ClientPortalModal({
               type="button"
               disabled={creating}
               onClick={handleCreate}
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-4 py-2 text-xs font-semibold text-[#090A0D] hover:brightness-105 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-4 py-2 text-xs font-semibold text-[#080908] hover:brightness-105 disabled:opacity-50"
             >
               {creating && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
               Generate Secure Client Link
@@ -347,13 +347,13 @@ export function ClientPortalModal({
         {/* Active & Historical Portal Sessions */}
         <div className="mt-6 border-t border-white/[0.08] pt-5">
           <div className="flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9BA1AC]">
+            <h3 className="text-xs font-semibold uppercase tracking-wider text-[#9A9E96]">
               Share Links &amp; Client Responses
             </h3>
             <button
               type="button"
               onClick={fetchSessions}
-              className="inline-flex items-center gap-1 text-xs text-[#D6B87C] hover:underline"
+              className="inline-flex items-center gap-1 text-xs text-[#FF7135] hover:underline"
             >
               <RefreshCw className="h-3 w-3" />
               Refresh
@@ -361,9 +361,9 @@ export function ClientPortalModal({
           </div>
 
           {loading ? (
-            <p className="py-4 text-xs text-[#8C93A0]">Loading portal links...</p>
+            <p className="py-4 text-xs text-[#9A9E96]">Loading portal links...</p>
           ) : sessions.length === 0 ? (
-            <p className="py-4 text-xs text-[#8C93A0]">
+            <p className="py-4 text-xs text-[#9A9E96]">
               No client links generated yet for this project.
             </p>
           ) : (
@@ -389,7 +389,7 @@ export function ClientPortalModal({
                         >
                           {s.revoked ? 'Revoked' : expired ? 'Expired' : 'Active'}
                         </span>
-                        <span className="text-[#8C93A0]">
+                        <span className="text-[#9A9E96]">
                           Expires {new Date(s.expiresAt).toLocaleDateString()}
                         </span>
                       </div>
@@ -400,7 +400,7 @@ export function ClientPortalModal({
                             <button
                               type="button"
                               onClick={() => copyUrl(s.token)}
-                              className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-[#E5E0D5] hover:border-[#D6B87C]/50"
+                              className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-[#F7F5EE] hover:border-[#FF7135]/50"
                             >
                               {copiedToken === s.token ? (
                                 <>
@@ -418,7 +418,7 @@ export function ClientPortalModal({
                               href={getShareUrl(s.token)}
                               target="_blank"
                               rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-[#D6B87C] hover:border-[#D6B87C]/50"
+                              className="inline-flex items-center gap-1 rounded border border-white/10 px-2 py-1 text-[11px] text-[#FF7135] hover:border-[#FF7135]/50"
                             >
                               Open
                               <ExternalLink className="h-3 w-3" />
@@ -427,7 +427,7 @@ export function ClientPortalModal({
                               type="button"
                               onClick={() => handleRevoke(s.token)}
                               title="Revoke access"
-                              className="rounded p-1 text-[#8C93A0] hover:text-red-400"
+                              className="rounded p-1 text-[#9A9E96] hover:text-red-400"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -439,7 +439,7 @@ export function ClientPortalModal({
                     {s.submission && (
                       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2.5">
                         <div>
-                          <p className="text-[#E5E0D5]">
+                          <p className="text-[#F7F5EE]">
                             Response from <strong>{s.submission.reviewerName}</strong> ·{' '}
                             {s.submission.requirementDecisions.length} req reviews ·{' '}
                             {
@@ -459,7 +459,7 @@ export function ClientPortalModal({
                         <button
                           type="button"
                           onClick={() => handleSyncSubmission(s)}
-                          className="rounded-lg bg-[#D6B87C] px-3 py-1.5 text-[11px] font-semibold text-[#090A0D] hover:brightness-105"
+                          className="rounded-lg bg-[#FF7135] px-3 py-1.5 text-[11px] font-semibold text-[#080908] hover:brightness-105"
                         >
                           Apply Feedback to Brief
                         </button>

@@ -277,7 +277,7 @@ export function IntakeView({
                     onClick={() => handleLoadSample(sample.id)}
                     className={`group flex w-full items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all duration-200 active:scale-[0.99] disabled:opacity-50 ${
                       isSelected
-                        ? 'border-[#D6B87C]/50 bg-gradient-to-br from-[#151E31] via-[#111726] to-[#0D1017] shadow-[0_14px_30px_-20px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                        ? 'border-[#FF7135]/50 bg-gradient-to-br from-[#151E31] via-[#111726] to-[#050605] shadow-[0_14px_30px_-20px_rgba(0,0,0,0.9),inset_0_1px_0_rgba(255,255,255,0.08)]'
                         : 'border-white/[0.07] bg-[#0D111A]/85 hover:border-[#6E91B8]/40 hover:bg-[#111827]/90'
                     }`}
                   >
@@ -285,7 +285,7 @@ export function IntakeView({
                       <div className="flex items-center gap-2">
                         <span
                           className={`font-mono text-[11px] tabular-nums ${
-                            isSelected ? 'text-[#D6B87C]' : 'text-[#6E91B8]'
+                            isSelected ? 'text-[#FF7135]' : 'text-[#6E91B8]'
                           }`}
                         >
                           0{idx + 1}
@@ -302,7 +302,7 @@ export function IntakeView({
                     <span
                       className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
                         isSelected
-                          ? 'border-[#D6B87C]/60 bg-[#D6B87C]/15 text-[#D6B87C]'
+                          ? 'border-[#FF7135]/60 bg-[#FF7135]/15 text-[#FF7135]'
                           : 'border-white/10 text-transparent group-hover:border-[#6E91B8]/40'
                       }`}
                     >
@@ -324,7 +324,7 @@ export function IntakeView({
             <div className="mt-4 space-y-4">
               {EXTRACTION_PILLARS.map((item) => (
                 <div key={item.index} className="flex items-start gap-3">
-                  <span className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-[#D6B87C]">
+                  <span className="mt-0.5 font-mono text-[11px] font-medium tabular-nums text-[#FF7135]">
                     {item.index}
                   </span>
                   <div>
@@ -351,7 +351,7 @@ export function IntakeView({
           >
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#D6B87C]/35 to-transparent"
+              className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#FF7135]/35 to-transparent"
             />
 
             <form onSubmit={handleSubmit} className="relative space-y-5">
@@ -366,7 +366,7 @@ export function IntakeView({
                 </div>
                 <span
                   className={`font-mono text-[11px] tabular-nums ${
-                    isReadyToAnalyze ? 'text-[#D6B87C]' : 'text-[#6E91B8]'
+                    isReadyToAnalyze ? 'text-[#FF7135]' : 'text-[#6E91B8]'
                   }`}
                 >
                   {isReadyToAnalyze
@@ -390,7 +390,7 @@ export function IntakeView({
                     onChange={(e) => setProjectTitleHint(e.target.value)}
                     disabled={isAnalyzing}
                     placeholder="Auto-detected if left blank"
-                    className="mt-1.5 w-full rounded-lg surface-well px-3.5 py-2.5 text-sm text-[#F1EEE7] placeholder:text-[#636A77] transition-colors focus:border-[#D6B87C] focus:outline-none disabled:opacity-60"
+                    className="mt-1.5 w-full rounded-lg surface-well px-3.5 py-2.5 text-sm text-[#F1EEE7] placeholder:text-[#9A9E96] transition-colors focus:border-[#FF7135] focus:outline-none disabled:opacity-60"
                   />
                 </div>
                 <div>
@@ -408,7 +408,7 @@ export function IntakeView({
                     onChange={(e) => setClientNameHint(e.target.value)}
                     disabled={isAnalyzing}
                     placeholder="Auto-detected if left blank"
-                    className="mt-1.5 w-full rounded-lg surface-well px-3.5 py-2.5 text-sm text-[#F1EEE7] placeholder:text-[#636A77] transition-colors focus:border-[#D6B87C] focus:outline-none disabled:opacity-60"
+                    className="mt-1.5 w-full rounded-lg surface-well px-3.5 py-2.5 text-sm text-[#F1EEE7] placeholder:text-[#9A9E96] transition-colors focus:border-[#FF7135] focus:outline-none disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -417,7 +417,7 @@ export function IntakeView({
               <div className="rounded-xl border border-dashed border-white/15 bg-[#0B0E15]/85 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 text-xs text-[#B8C0CF]">
-                    <Upload className="h-4 w-4 text-[#D6B87C]" />
+                    <Upload className="h-4 w-4 text-[#FF7135]" />
                     <span>
                       Upload RFP / Discovery Docs (.pdf, .docx, .eml, .txt, .md · max 5
                       files)
@@ -436,11 +436,11 @@ export function IntakeView({
                     type="button"
                     disabled={isAnalyzing || isParsingFiles || attachedDocs.length >= 5}
                     onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#141824] px-3 py-1.5 text-xs font-medium text-[#F1EEE7] hover:border-[#D6B87C]/60 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-[#141824] px-3 py-1.5 text-xs font-medium text-[#F1EEE7] hover:border-[#FF7135]/60 disabled:opacity-50"
                   >
                     {isParsingFiles ? (
                       <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D6B87C]" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF7135]" />
                         Parsing Docs...
                       </>
                     ) : (
@@ -457,7 +457,7 @@ export function IntakeView({
                         className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#10141E] px-3 py-1.5 text-xs"
                       >
                         <div className="flex min-w-0 items-center gap-2">
-                          <FileText className="h-3.5 w-3.5 shrink-0 text-[#D6B87C]" />
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-[#FF7135]" />
                           <span className="truncate font-medium text-[#F1EEE7]">
                             {doc.name}
                           </span>
@@ -504,7 +504,7 @@ export function IntakeView({
                   }}
                   disabled={isAnalyzing}
                   placeholder="Paste the client's email thread, Slack dump, or supplement attached documents..."
-                  className="mt-1.5 w-full rounded-xl surface-well p-4 text-sm leading-relaxed text-[#F1EEE7] placeholder:text-[#5F6673] transition-colors focus:border-[#D6B87C] focus:outline-none disabled:opacity-60"
+                  className="mt-1.5 w-full rounded-xl surface-well p-4 text-sm leading-relaxed text-[#F1EEE7] placeholder:text-[#5F6673] transition-colors focus:border-[#FF7135] focus:outline-none disabled:opacity-60"
                 />
               </div>
 
@@ -523,7 +523,7 @@ export function IntakeView({
                         <button
                           type="button"
                           onClick={onRetryPartialStages}
-                          className="inline-flex items-center gap-1 rounded-lg bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#090A0D]"
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                         >
                           <RotateCcw className="h-3 w-3" />
                           Retry Remaining Stages
@@ -535,7 +535,7 @@ export function IntakeView({
                           onClick={() =>
                             onOpenPartialBrief(pipelineState.partialProjectId!)
                           }
-                          className="rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F4F1EA]"
+                          className="rounded-lg border border-white/20 px-3 py-1 text-xs text-[#F7F5EE]"
                         >
                           Open Saved Brief Anyway
                         </button>
@@ -546,22 +546,22 @@ export function IntakeView({
               )}
 
               {isAnalyzing && pipelineState && (
-                <div className="rounded-xl border border-[#D6B87C]/35 bg-[#0C121D] p-4">
+                <div className="rounded-xl border border-[#FF7135]/35 bg-[#0C121D] p-4">
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#D6B87C]" />
+                      <Loader2 className="h-4 w-4 animate-spin text-[#FF7135]" />
                       <span className="text-sm font-medium text-[#F1EEE7]">
                         Stage {pipelineState.stage}/{pipelineState.total}:{' '}
                         {pipelineState.label}
                       </span>
                     </div>
-                    <span className="font-mono text-xs text-[#D6B87C]">
+                    <span className="font-mono text-xs text-[#FF7135]">
                       {Math.round((pipelineState.stage / pipelineState.total) * 100)}%
                     </span>
                   </div>
                   <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#1D2433]">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#D6B87C] transition-all duration-500"
+                      className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#FF7135] transition-all duration-500"
                       style={{
                         width: `${Math.round((pipelineState.stage / pipelineState.total) * 100)}%`,
                       }}
@@ -586,14 +586,14 @@ export function IntakeView({
                       setLocalError(null);
                     }}
                     disabled={isAnalyzing || (!rawInput && attachedDocs.length === 0)}
-                    className="rounded-lg border border-white/10 bg-[#0D1017] px-4 py-2.5 text-xs font-medium text-[#9BA1AC] transition-colors hover:border-white/20 hover:text-[#F1EEE7] disabled:opacity-40 whitespace-nowrap"
+                    className="rounded-lg border border-white/10 bg-[#050605] px-4 py-2.5 text-xs font-medium text-[#9A9E96] transition-colors hover:border-white/20 hover:text-[#F1EEE7] disabled:opacity-40 whitespace-nowrap"
                   >
                     Clear
                   </button>
                   <button
                     type="submit"
                     disabled={isAnalyzing || !isReadyToAnalyze}
-                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-5 py-2.5 text-sm font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_10px_24px_-8px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
+                    className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-5 py-2.5 text-sm font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_10px_24px_-8px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap shrink-0"
                   >
                     {isAnalyzing ? (
                       <>

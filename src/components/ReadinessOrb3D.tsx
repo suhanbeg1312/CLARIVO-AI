@@ -388,9 +388,9 @@ export function ReadinessOrb3D({ score, delta = 0 }: ReadinessOrb3DProps) {
 
   const scoreTone =
     clamped >= 75
-      ? 'text-[#E3C88E]'
+      ? 'text-[#FF7135]'
       : clamped >= 50
-        ? 'text-[#D6B87C]'
+        ? 'text-[#FF7135]'
         : 'text-[#E07A5F]';
 
   // Graceful 2D SVG fallback if WebGL is unavailable
@@ -415,7 +415,7 @@ export function ReadinessOrb3D({ score, delta = 0 }: ReadinessOrb3DProps) {
               cy="0"
               r={radius}
               fill="none"
-              stroke="#23262D"
+              stroke="#191B16"
               strokeWidth={strokeWidth}
               strokeDasharray={`${arcLength} ${circumference}`}
               strokeLinecap="round"
@@ -425,7 +425,7 @@ export function ReadinessOrb3D({ score, delta = 0 }: ReadinessOrb3DProps) {
               cy="0"
               r={radius}
               fill="none"
-              stroke={clamped >= 50 ? '#D6B87C' : '#D97757'}
+              stroke={clamped >= 50 ? '#FF7135' : '#D97757'}
               strokeWidth={strokeWidth}
               strokeDasharray={`${filledLength} ${circumference}`}
               strokeLinecap="round"
@@ -437,7 +437,7 @@ export function ReadinessOrb3D({ score, delta = 0 }: ReadinessOrb3DProps) {
           <span className={`font-mono text-3xl font-semibold tabular-nums ${scoreTone}`}>
             {clamped}
           </span>
-          <span className="mt-0.5 text-[11px] tracking-wide text-[#8C93A0]">
+          <span className="mt-0.5 text-[11px] tracking-wide text-[#9A9E96]">
             of 100 index
           </span>
         </div>
@@ -453,11 +453,11 @@ export function ReadinessOrb3D({ score, delta = 0 }: ReadinessOrb3DProps) {
         className="h-full w-full cursor-grab active:cursor-grabbing"
       />
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-        <div className="flex flex-col items-center rounded-full bg-[#090A0D]/75 px-3 py-1.5">
+        <div className="flex flex-col items-center rounded-full bg-[#080908]/75 px-3 py-1.5">
           <span className={`font-mono text-3xl font-semibold leading-none tabular-nums ${scoreTone}`}>
             {clamped}
           </span>
-          <span className="mt-1 text-[10.5px] font-medium tracking-wide text-[#9BA1AC]">
+          <span className="mt-1 text-[10.5px] font-medium tracking-wide text-[#9A9E96]">
             {delta > 0 ? `+${delta} live` : 'of 100'}
           </span>
         </div>

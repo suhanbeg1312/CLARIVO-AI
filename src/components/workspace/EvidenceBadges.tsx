@@ -31,7 +31,7 @@ export function EvidenceBadges({
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
       {reqCode && (
-        <span className="rounded border border-white/10 bg-[#0D1017] px-1.5 py-0.5 font-mono font-medium text-[#D6B87C]">
+        <span className="rounded border border-white/10 bg-[#050605] px-1.5 py-0.5 font-mono font-medium text-[#FF7135]">
           {reqCode}
         </span>
       )}
@@ -43,7 +43,7 @@ export function EvidenceBadges({
               ? 'border-[#6E91B8]/35 bg-[#101A2B]/80 text-[#9EC1E6]'
               : classification === 'Missing'
                 ? 'border-[#E07A5F]/35 bg-[#241514]/70 text-[#F2A18D]'
-                : 'border-[#9B91C8]/35 bg-[#191628]/70 text-[#C4BCEB]'
+                : 'border-[#9B91C8]/35 bg-[#191B16]/70 text-[#C4BCEB]'
           }`}
         >
           {classification}
@@ -80,7 +80,7 @@ export function EvidenceBadges({
 
       {interpretationConfidence && (
         <span
-          className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#12151D] px-1.5 py-0.5 text-[#A3ACBD]"
+          className="inline-flex items-center gap-1 rounded border border-white/10 bg-[#11130F] px-1.5 py-0.5 text-[#A3ACBD]"
           title="Model-estimated confidence indicator (heuristic assessment, not a calibrated statistical probability)."
         >
           <Info className="h-3 w-3 shrink-0 text-[#6E91B8]" />
@@ -90,7 +90,7 @@ export function EvidenceBadges({
               interpretationConfidence === 'High'
                 ? 'font-medium text-[#F1EEE7]'
                 : interpretationConfidence === 'Medium'
-                  ? 'font-medium text-[#D6B87C]'
+                  ? 'font-medium text-[#FF7135]'
                   : 'font-medium text-[#E07A5F]'
             }
           >
@@ -100,7 +100,7 @@ export function EvidenceBadges({
       )}
 
       {sourceDocument && (
-        <span className="rounded border border-white/10 bg-[#0D1017] px-1.5 py-0.5 text-[#9BA1AC]">
+        <span className="rounded border border-white/10 bg-[#050605] px-1.5 py-0.5 text-[#9A9E96]">
           Source: {sourceDocument}
         </span>
       )}

@@ -109,7 +109,7 @@ function renderHighlightedSource(rawInput: string, highlightQuote: string | null
   return (
     <>
       {before}
-      <mark className="rounded bg-[#D6B87C]/30 px-1 py-0.5 text-[#F4F1EA]">
+      <mark className="rounded bg-[#FF7135]/30 px-1 py-0.5 text-[#F7F5EE]">
         {match}
       </mark>
       {after}
@@ -443,7 +443,7 @@ export function BriefWorkspace({
   const renderStatusText = (status: ReviewStatus) => {
     if (status === 'approved') return <span className="text-emerald-400">Approved</span>;
     if (status === 'rejected') return <span className="text-[#7B8290]">Rejected</span>;
-    return <span className="text-[#D6B87C]">Pending Review</span>;
+    return <span className="text-[#FF7135]">Pending Review</span>;
   };
 
   return (
@@ -454,7 +454,7 @@ export function BriefWorkspace({
           <button
             type="button"
             onClick={onBackToDashboard}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9BA1AC] transition-colors hover:text-[#F4F1EA]"
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9A9E96] transition-colors hover:text-[#F7F5EE]"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             All Projects
@@ -466,21 +466,21 @@ export function BriefWorkspace({
                 type="text"
                 value={draftProjectTitle}
                 onChange={(e) => setDraftProjectTitle(e.target.value)}
-                className="surface-well flex-1 rounded-lg border-[#D6B87C]/50 px-3 py-1.5 font-display text-xl font-semibold text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="surface-well flex-1 rounded-lg border-[#FF7135]/50 px-3 py-1.5 font-display text-xl font-semibold text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 placeholder="Project Title"
               />
               <input
                 type="text"
                 value={draftClientName}
                 onChange={(e) => setDraftClientName(e.target.value)}
-                className="surface-well sm:w-52 rounded-lg px-3 py-1.5 text-sm text-[#D6B87C] focus:border-[#D6B87C] focus:outline-none"
+                className="surface-well sm:w-52 rounded-lg px-3 py-1.5 text-sm text-[#FF7135] focus:border-[#FF7135] focus:outline-none"
                 placeholder="Client Name"
               />
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={handleSaveHeader}
-                  className="rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:scale-[0.98]"
+                  className="rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:scale-[0.98]"
                 >
                   Save
                 </button>
@@ -491,7 +491,7 @@ export function BriefWorkspace({
                     setDraftClientName(brief.clientName);
                     setEditingHeader(false);
                   }}
-                  className="rounded-lg px-2.5 py-1.5 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                  className="rounded-lg px-2.5 py-1.5 text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
                 >
                   Cancel
                 </button>
@@ -499,8 +499,8 @@ export function BriefWorkspace({
             </div>
           ) : (
             <div className="mt-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#8C93A0]">
-                <span className="font-medium text-[#D6B87C]">{brief.clientName}</span>
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
+                <span className="font-medium text-[#FF7135]">{brief.clientName}</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-mono tabular-nums">
                   Updated{' '}
@@ -515,7 +515,7 @@ export function BriefWorkspace({
                 <span>{syncStatusLabel}</span>
               </div>
               <div className="mt-1 flex items-center gap-2.5">
-                <h1 className="font-display text-2xl font-semibold tracking-tight text-[#F4F1EA] sm:text-3xl">
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-[#F7F5EE] sm:text-3xl">
                   {brief.projectTitle}
                 </h1>
                 <button
@@ -526,7 +526,7 @@ export function BriefWorkspace({
                     setEditingHeader(true);
                   }}
                   title="Edit project title and client"
-                  className="rounded-md p-1.5 text-[#7B8290] transition-colors hover:bg-[#181B20] hover:text-[#F4F1EA]"
+                  className="rounded-md p-1.5 text-[#7B8290] transition-colors hover:bg-[#181B20] hover:text-[#F7F5EE]"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -542,7 +542,7 @@ export function BriefWorkspace({
               setShowSourceDrawer((prev) => !prev);
               if (showSourceDrawer) setHighlightedQuote(null);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F4F1EA] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F7F5EE] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <FileText className="h-3.5 w-3.5" />
             {showSourceDrawer ? 'Hide Source Email' : 'View Source Email'}
@@ -551,7 +551,7 @@ export function BriefWorkspace({
           <button
             type="button"
             onClick={() => onReanalyzeSource(project)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F4F1EA] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F7F5EE] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Re-analyze
@@ -560,7 +560,7 @@ export function BriefWorkspace({
           <button
             type="button"
             onClick={handleCopyBrief}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3.5 py-2 text-xs font-medium text-[#F4F1EA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3.5 py-2 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#FF7135]/50 hover:text-[#FF7135] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             {copied ? (
               <>
@@ -578,7 +578,7 @@ export function BriefWorkspace({
           <button
             type="button"
             onClick={() => setShowPortalModal(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6B87C]/35 bg-[#121620] px-3 py-2 text-xs font-medium text-[#D6B87C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C] hover:bg-[#171C28] active:scale-[0.98] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#FF7135]/35 bg-[#11130F] px-3 py-2 text-xs font-medium text-[#FF7135] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#FF7135] hover:bg-[#171C28] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
             <Share2 className="h-3.5 w-3.5" />
             Client Portal
@@ -587,7 +587,7 @@ export function BriefWorkspace({
           <button
             type="button"
             onClick={() => exportBriefToPdf(project)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-4 py-2 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-4 py-2 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] whitespace-nowrap shrink-0"
           >
             <Download className="h-3.5 w-3.5" />
             Download PDF
@@ -603,11 +603,11 @@ export function BriefWorkspace({
         >
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
             <div>
-              <h2 className="font-display text-sm font-semibold text-[#F4F1EA]">
+              <h2 className="font-display text-sm font-semibold text-[#F7F5EE]">
                 Original Client Input (Evidence Source)
               </h2>
               {highlightedQuote && (
-                <p className="mt-0.5 text-xs text-[#D6B87C]">
+                <p className="mt-0.5 text-xs text-[#FF7135]">
                   Highlighting matched quote from brief
                 </p>
               )}
@@ -617,7 +617,7 @@ export function BriefWorkspace({
                 <button
                   type="button"
                   onClick={() => setHighlightedQuote(null)}
-                  className="text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                  className="text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
                 >
                   Clear highlight
                 </button>
@@ -628,7 +628,7 @@ export function BriefWorkspace({
                   setShowSourceDrawer(false);
                   setHighlightedQuote(null);
                 }}
-                className="text-xs text-[#8C93A0] hover:text-[#F4F1EA]"
+                className="text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
               >
                 Close
               </button>
@@ -651,8 +651,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('overview')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'overview'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Overview &amp; Risk Radar
@@ -662,8 +662,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('requirements')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'requirements'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Requirements (
@@ -677,8 +677,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('conflicts')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'conflicts'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Conflicts ({(brief.conflicts || []).length})
@@ -688,8 +688,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('questions')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'questions'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Client Questions (
@@ -700,8 +700,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('change-impact')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'change-impact'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Change Impact ({(brief.changeProposals || []).length})
@@ -711,8 +711,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('traceability')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'traceability'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Traceability
@@ -722,8 +722,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('dependencies')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'dependencies'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Dependencies ({(brief.dependencies || []).length})
@@ -733,8 +733,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('test-cases')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'test-cases'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Test Cases ({(brief.testCases || []).length})
@@ -744,8 +744,8 @@ export function BriefWorkspace({
             onClick={() => setActiveTab('deliverables')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'deliverables'
-                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
-                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
             }`}
           >
             Deliverables ({deliverablesStats.completed}/{deliverablesStats.total})
@@ -761,8 +761,8 @@ export function BriefWorkspace({
                 onClick={() => setStatusFilter(f)}
                 className={`rounded-lg px-2.5 py-1 text-xs capitalize transition-colors whitespace-nowrap shrink-0 ${
                   statusFilter === f
-                    ? 'border border-white/10 bg-[#1B1F27] text-[#F4F1EA] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
-                    : 'text-[#8C93A0] hover:text-[#F4F1EA]'
+                    ? 'border border-white/10 bg-[#1B1F27] text-[#F7F5EE] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                    : 'text-[#9A9E96] hover:text-[#F7F5EE]'
                 }`}
               >
                 {f}
@@ -789,7 +789,7 @@ export function BriefWorkspace({
                 className="h-full p-6"
               >
                 <div className="flex items-center justify-between gap-4">
-                  <h3 className="font-display text-base font-semibold text-[#F4F1EA]">
+                  <h3 className="font-display text-base font-semibold text-[#F7F5EE]">
                     Executive Brief, Objectives &amp; Scope
                   </h3>
                   {!editingSummary && (
@@ -803,7 +803,7 @@ export function BriefWorkspace({
                         setDraftOutScope(brief.outOfScope.join('\n'));
                         setEditingSummary(true);
                       }}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-[#D6B87C] hover:text-[#E3C88E]"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#FF7135] hover:text-[#FF7135]"
                     >
                       <Pencil className="h-3 w-3" />
                       Edit Brief
@@ -814,18 +814,18 @@ export function BriefWorkspace({
                 {editingSummary ? (
                   <div className="mt-4 space-y-3">
                     <div>
-                      <label className="block text-xs text-[#8C93A0]">
+                      <label className="block text-xs text-[#9A9E96]">
                         Executive Summary
                       </label>
                       <textarea
                         rows={3}
                         value={draftSummary}
                         onChange={(e) => setDraftSummary(e.target.value)}
-                        className="surface-well mt-1 w-full rounded-lg p-2.5 text-sm text-[#F4F1EA] focus:border-[#D6B87C]/60 focus:outline-none"
+                        className="surface-well mt-1 w-full rounded-lg p-2.5 text-sm text-[#F7F5EE] focus:border-[#FF7135]/60 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-[#8C93A0]">
+                      <label className="block text-xs text-[#9A9E96]">
                         Project Objectives (one per line)
                       </label>
                       <textarea
@@ -833,41 +833,41 @@ export function BriefWorkspace({
                         value={draftObjectives}
                         onChange={(e) => setDraftObjectives(e.target.value)}
                         placeholder="Add measurable project objectives..."
-                        className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                        className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F7F5EE] focus:border-[#FF7135]/60 focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs text-[#8C93A0]">
+                      <label className="block text-xs text-[#9A9E96]">
                         Target Users (comma separated)
                       </label>
                       <input
                         type="text"
                         value={draftTargetUsers}
                         onChange={(e) => setDraftTargetUsers(e.target.value)}
-                        className="surface-well mt-1 w-full rounded-lg px-2.5 py-2 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                        className="surface-well mt-1 w-full rounded-lg px-2.5 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135]/60 focus:outline-none"
                       />
                     </div>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
-                        <label className="block text-xs text-[#8C93A0]">
+                        <label className="block text-xs text-[#9A9E96]">
                           In Scope (one per line)
                         </label>
                         <textarea
                           rows={4}
                           value={draftInScope}
                           onChange={(e) => setDraftInScope(e.target.value)}
-                          className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                          className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F7F5EE] focus:border-[#FF7135]/60 focus:outline-none"
                         />
                       </div>
                       <div>
-                        <label className="block text-xs text-[#8C93A0]">
+                        <label className="block text-xs text-[#9A9E96]">
                           Out of Scope (one per line)
                         </label>
                         <textarea
                           rows={4}
                           value={draftOutScope}
                           onChange={(e) => setDraftOutScope(e.target.value)}
-                          className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                          className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F7F5EE] focus:border-[#FF7135]/60 focus:outline-none"
                         />
                       </div>
                     </div>
@@ -875,14 +875,14 @@ export function BriefWorkspace({
                       <button
                         type="button"
                         onClick={() => setEditingSummary(false)}
-                        className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                        className="rounded-lg px-3 py-1.5 text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
                       >
                         Cancel
                       </button>
                       <button
                         type="button"
                         onClick={handleSaveSummary}
-                        className="rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3.5 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:scale-[0.98]"
+                        className="rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3.5 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:scale-[0.98]"
                       >
                         Save Brief
                       </button>
@@ -896,13 +896,13 @@ export function BriefWorkspace({
 
                     {brief.projectObjectives.length > 0 && (
                       <div className="border-t border-white/[0.06] pt-3.5">
-                        <p className="text-xs font-medium text-[#D6B87C]">
+                        <p className="text-xs font-medium text-[#FF7135]">
                           Project Objectives
                         </p>
-                        <ul className="mt-2 space-y-1.5 text-xs text-[#D5D1C8]">
+                        <ul className="mt-2 space-y-1.5 text-xs text-[#F7F5EE]">
                           {brief.projectObjectives.map((obj, idx) => (
                             <li key={idx} className="leading-relaxed">
-                              <span className="font-mono text-[#8C93A0]">
+                              <span className="font-mono text-[#9A9E96]">
                                 {String(idx + 1).padStart(2, '0')}.
                               </span>{' '}
                               {obj}
@@ -912,14 +912,14 @@ export function BriefWorkspace({
                       </div>
                     )}
 
-                    <div className="text-xs text-[#8C93A0]">
-                      <span className="font-medium text-[#E5E0D5]">Target Users: </span>
+                    <div className="text-xs text-[#9A9E96]">
+                      <span className="font-medium text-[#F7F5EE]">Target Users: </span>
                       {brief.targetUsers.join(' · ')}
                     </div>
 
                     <div className="grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
                       <div>
-                        <p className="text-xs font-medium text-[#D6B87C]">In Scope</p>
+                        <p className="text-xs font-medium text-[#FF7135]">In Scope</p>
                         <ul className="mt-2 space-y-1.5 text-xs text-[#B6BCC8]">
                           {brief.inScope.map((item, idx) => (
                             <li key={idx} className="leading-relaxed">
@@ -929,10 +929,10 @@ export function BriefWorkspace({
                         </ul>
                       </div>
                       <div>
-                        <p className="text-xs font-medium text-[#8C93A0]">
+                        <p className="text-xs font-medium text-[#9A9E96]">
                           Out of Scope / Phase 2
                         </p>
-                        <ul className="mt-2 space-y-1.5 text-xs text-[#8C93A0]">
+                        <ul className="mt-2 space-y-1.5 text-xs text-[#9A9E96]">
                           {brief.outOfScope.length > 0 ? (
                             brief.outOfScope.map((item, idx) => (
                               <li key={idx} className="leading-relaxed">
@@ -959,7 +959,7 @@ export function BriefWorkspace({
               {(brief.documents || []).map((docMeta) => (
                 <span
                   key={docMeta.id}
-                  className="rounded border border-white/10 bg-[#121622] px-2 py-0.5 text-[11px] text-[#E5E0D5]"
+                  className="rounded border border-white/10 bg-[#121622] px-2 py-0.5 text-[11px] text-[#F7F5EE]"
                 >
                   {docMeta.name} ({docMeta.format})
                 </span>
@@ -1017,10 +1017,10 @@ export function BriefWorkspace({
             <SpatialCard tiltIntensity="none" className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
                 <div>
-                  <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                  <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                     Confirmed Requirements
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#8C93A0]">
+                  <p className="mt-0.5 text-xs text-[#9A9E96]">
                     Explicitly requested capabilities backed by verbatim evidence quotes.
                   </p>
                 </div>
@@ -1028,14 +1028,14 @@ export function BriefWorkspace({
                   <button
                     type="button"
                     onClick={handleApproveAllConfirmed}
-                    className="rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap"
+                    className="rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#FF7135]/50 hover:text-[#FF7135] active:scale-[0.98] whitespace-nowrap"
                   >
                     Approve Pending
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowAddReq((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
+                    className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add Requirement
@@ -1054,7 +1054,7 @@ export function BriefWorkspace({
                     value={newReqTitle}
                     onChange={(e) => setNewReqTitle(e.target.value)}
                     placeholder="Requirement title"
-                    className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="sm:col-span-2 rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                     required
                   />
                   <input
@@ -1062,12 +1062,12 @@ export function BriefWorkspace({
                     value={newReqCategory}
                     onChange={(e) => setNewReqCategory(e.target.value)}
                     placeholder="Category"
-                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   />
                   <select
                     value={newReqPriority}
                     onChange={(e) => setNewReqPriority(e.target.value as PriorityLevel)}
-                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   >
                     <option value="Must-Have">Must-Have</option>
                     <option value="Should-Have">Should-Have</option>
@@ -1079,20 +1079,20 @@ export function BriefWorkspace({
                   value={newReqDesc}
                   onChange={(e) => setNewReqDesc(e.target.value)}
                   placeholder="Detailed specification..."
-                  className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   required
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowAddReq(false)}
-                    className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC]"
+                    className="rounded-lg px-3 py-1.5 text-xs text-[#9A9E96]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                    className="rounded-lg bg-[#FF7135] px-3.5 py-1.5 text-xs font-semibold text-[#080908]"
                   >
                     Add to Brief
                   </button>
@@ -1100,9 +1100,9 @@ export function BriefWorkspace({
               </form>
             )}
 
-            <div className="divide-y divide-[#20232A]">
+            <div className="divide-y divide-[#22251F]">
               {filterByStatus(brief.confirmedRequirements).length === 0 ? (
-                <p className="py-6 text-sm text-[#8C93A0]">
+                <p className="py-6 text-sm text-[#9A9E96]">
                   No confirmed requirements match the selected filter.
                 </p>
               ) : (
@@ -1124,19 +1124,19 @@ export function BriefWorkspace({
                               value={editTitle}
                               onChange={(e) => setEditTitle(e.target.value)}
                               placeholder="Title"
-                              className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                              className="sm:col-span-2 rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                             />
                             <input
                               type="text"
                               value={editCategory}
                               onChange={(e) => setEditCategory(e.target.value)}
                               placeholder="Category"
-                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                             />
                             <select
                               value={editPriority}
                               onChange={(e) => setEditPriority(e.target.value)}
-                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                             >
                               <option value="Must-Have">Must-Have</option>
                               <option value="Should-Have">Should-Have</option>
@@ -1148,20 +1148,20 @@ export function BriefWorkspace({
                             value={editBody}
                             onChange={(e) => setEditBody(e.target.value)}
                             placeholder="Description"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                           />
                           <input
                             type="text"
                             value={editEvidence}
                             onChange={(e) => setEditEvidence(e.target.value)}
                             placeholder="Supporting evidence quote"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setEditingItemKey(null)}
-                              className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                              className="px-2.5 py-1 text-xs text-[#9A9E96]"
                             >
                               Cancel
                             </button>
@@ -1179,7 +1179,7 @@ export function BriefWorkspace({
                                 });
                                 setEditingItemKey(null);
                               }}
-                              className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                              className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                             >
                               Save
                             </button>
@@ -1198,8 +1198,8 @@ export function BriefWorkspace({
                                 sourceDocument={req.sourceDocument}
                               />
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
-                              <span className="font-medium text-[#E5E0D5]">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
+                              <span className="font-medium text-[#F7F5EE]">
                                 {req.priority}
                               </span>
                               <span aria-hidden="true">·</span>
@@ -1207,13 +1207,13 @@ export function BriefWorkspace({
                               <span aria-hidden="true">·</span>
                               {renderStatusText(req.status)}
                             </div>
-                            <h3 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                            <h3 className="mt-1 text-sm font-semibold text-[#F7F5EE]">
                               {req.title}
                             </h3>
                             <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
                               {req.description}
                             </p>
-                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#8A919E]">
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
                               <span className="italic">
                                 Evidence: &ldquo;{req.evidenceQuote}&rdquo;
                               </span>
@@ -1221,7 +1221,7 @@ export function BriefWorkspace({
                                 <button
                                   type="button"
                                   onClick={() => inspectEvidenceQuote(req.evidenceQuote)}
-                                  className="text-[11px] font-medium text-[#D6B87C] hover:underline"
+                                  className="text-[11px] font-medium text-[#FF7135] hover:underline"
                                 >
                                   Verify in source
                                 </button>
@@ -1241,7 +1241,7 @@ export function BriefWorkspace({
                                 setEditPriority(req.priority);
                               }}
                               title="Edit requirement"
-                              className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                              className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -1257,7 +1257,7 @@ export function BriefWorkspace({
                               className={`rounded-md p-1.5 ${
                                 req.status === 'approved'
                                   ? 'bg-emerald-500/15 text-emerald-400'
-                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                                  : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                               }`}
                             >
                               <Check className="h-3.5 w-3.5" />
@@ -1277,8 +1277,8 @@ export function BriefWorkspace({
                               }
                               className={`rounded-md p-1.5 ${
                                 req.status === 'rejected'
-                                  ? 'bg-[#23262D] text-[#F4F1EA]'
-                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                                  ? 'bg-[#191B16] text-[#F7F5EE]'
+                                  : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-[#E07A5F]'
                               }`}
                             >
                               {req.status === 'rejected' ? (
@@ -1302,18 +1302,18 @@ export function BriefWorkspace({
           <section aria-label="Ambiguous requirements">
             <SpatialCard tiltIntensity="none" className="p-6">
               <div className="border-b border-white/[0.06] pb-4">
-                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                   Ambiguous Requirements
                 </h2>
-                <p className="mt-0.5 text-xs text-[#8C93A0]">
+                <p className="mt-0.5 text-xs text-[#9A9E96]">
                   Vague or unquantified statements flagged for client sign-off. Approve to
                   lock in the suggested interpretation.
                 </p>
               </div>
 
-            <div className="divide-y divide-[#20232A]">
+            <div className="divide-y divide-[#22251F]">
               {filterByStatus(brief.ambiguousRequirements).length === 0 ? (
-                <p className="py-6 text-sm text-[#8C93A0]">
+                <p className="py-6 text-sm text-[#9A9E96]">
                   No ambiguous requirements match the selected filter.
                 </p>
               ) : (
@@ -1334,34 +1334,34 @@ export function BriefWorkspace({
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
                             placeholder="Title"
-                            className="w-full rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                            className="w-full rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                           />
                           <textarea
                             rows={2}
                             value={editBody}
                             onChange={(e) => setEditBody(e.target.value)}
                             placeholder="Why it's ambiguous"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                           />
                           <textarea
                             rows={2}
                             value={editSecondary}
                             onChange={(e) => setEditSecondary(e.target.value)}
                             placeholder="Suggested interpretation"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                           />
                           <input
                             type="text"
                             value={editEvidence}
                             onChange={(e) => setEditEvidence(e.target.value)}
                             placeholder="Supporting evidence quote"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setEditingItemKey(null)}
-                              className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                              className="px-2.5 py-1 text-xs text-[#9A9E96]"
                             >
                               Cancel
                             </button>
@@ -1378,7 +1378,7 @@ export function BriefWorkspace({
                                 });
                                 setEditingItemKey(null);
                               }}
-                              className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                              className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                             >
                               Save
                             </button>
@@ -1397,23 +1397,23 @@ export function BriefWorkspace({
                                 sourceDocument={amb.sourceDocument}
                               />
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
-                              <span className="text-[#E0A96D]">Ambiguity Flagged</span>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
+                              <span className="text-[#FF963D]">Ambiguity Flagged</span>
                               <span aria-hidden="true">·</span>
                               {renderStatusText(amb.status)}
                             </div>
-                            <h3 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                            <h3 className="mt-1 text-sm font-semibold text-[#F7F5EE]">
                               {amb.title}
                             </h3>
                             <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
-                              <span className="font-medium text-[#E5E0D5]">Why unclear: </span>
+                              <span className="font-medium text-[#F7F5EE]">Why unclear: </span>
                               {amb.ambiguityReason}
                             </p>
-                            <p className="mt-1 text-xs leading-relaxed text-[#D6B87C]">
+                            <p className="mt-1 text-xs leading-relaxed text-[#FF7135]">
                               <span className="font-medium">Suggested baseline: </span>
                               {amb.suggestedInterpretation}
                             </p>
-                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#8A919E]">
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
                               <span className="italic">
                                 Evidence: &ldquo;{amb.evidenceQuote}&rdquo;
                               </span>
@@ -1421,7 +1421,7 @@ export function BriefWorkspace({
                                 <button
                                   type="button"
                                   onClick={() => inspectEvidenceQuote(amb.evidenceQuote)}
-                                  className="text-[11px] font-medium text-[#D6B87C] hover:underline"
+                                  className="text-[11px] font-medium text-[#FF7135] hover:underline"
                                 >
                                   Verify in source
                                 </button>
@@ -1440,7 +1440,7 @@ export function BriefWorkspace({
                                 setEditEvidence(amb.evidenceQuote);
                               }}
                               title="Edit ambiguity"
-                              className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                              className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -1456,7 +1456,7 @@ export function BriefWorkspace({
                               className={`rounded-md p-1.5 ${
                                 amb.status === 'approved'
                                   ? 'bg-emerald-500/15 text-emerald-400'
-                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                                  : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                               }`}
                             >
                               <Check className="h-3.5 w-3.5" />
@@ -1474,8 +1474,8 @@ export function BriefWorkspace({
                               }
                               className={`rounded-md p-1.5 ${
                                 amb.status === 'rejected'
-                                  ? 'bg-[#23262D] text-[#F4F1EA]'
-                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                                  ? 'bg-[#191B16] text-[#F7F5EE]'
+                                  : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-[#E07A5F]'
                               }`}
                             >
                               {amb.status === 'rejected' ? (
@@ -1500,10 +1500,10 @@ export function BriefWorkspace({
             <SpatialCard tiltIntensity="none" className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
                 <div>
-                  <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                  <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                     Missing Technical Requirements &amp; Gaps
                   </h2>
-                  <p className="mt-0.5 text-xs text-[#8C93A0]">
+                  <p className="mt-0.5 text-xs text-[#9A9E96]">
                     Essential technical, security, and operational specifications omitted from
                     the client request.
                   </p>
@@ -1511,7 +1511,7 @@ export function BriefWorkspace({
                 <button
                   type="button"
                   onClick={() => setShowAddMissing((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap"
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#FF7135]/50 hover:text-[#FF7135] active:scale-[0.98] whitespace-nowrap"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add Gap
@@ -1529,7 +1529,7 @@ export function BriefWorkspace({
                     value={newMissTitle}
                     onChange={(e) => setNewMissTitle(e.target.value)}
                     placeholder="Missing requirement title"
-                    className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="sm:col-span-2 rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                     required
                   />
                   <input
@@ -1537,12 +1537,12 @@ export function BriefWorkspace({
                     value={newMissCategory}
                     onChange={(e) => setNewMissCategory(e.target.value)}
                     placeholder="Category"
-                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   />
                   <select
                     value={newMissImpact}
                     onChange={(e) => setNewMissImpact(e.target.value as ImpactLevel)}
-                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   >
                     <option value="High">High Impact</option>
                     <option value="Medium">Medium Impact</option>
@@ -1554,7 +1554,7 @@ export function BriefWorkspace({
                   value={newMissDesc}
                   onChange={(e) => setNewMissDesc(e.target.value)}
                   placeholder="What specification is missing..."
-                  className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   required
                 />
                 <input
@@ -1562,19 +1562,19 @@ export function BriefWorkspace({
                   value={newMissRationale}
                   onChange={(e) => setNewMissRationale(e.target.value)}
                   placeholder="Why it matters (rationale)"
-                  className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                  className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowAddMissing(false)}
-                    className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC]"
+                    className="rounded-lg px-3 py-1.5 text-xs text-[#9A9E96]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                    className="rounded-lg bg-[#FF7135] px-3.5 py-1.5 text-xs font-semibold text-[#080908]"
                   >
                     Save Gap
                   </button>
@@ -1582,9 +1582,9 @@ export function BriefWorkspace({
               </form>
             )}
 
-            <div className="divide-y divide-[#20232A]">
+            <div className="divide-y divide-[#22251F]">
               {filterByStatus(brief.missingRequirements).length === 0 ? (
-                <p className="py-6 text-sm text-[#8C93A0]">
+                <p className="py-6 text-sm text-[#9A9E96]">
                   No missing requirements match the selected filter.
                 </p>
               ) : (
@@ -1605,19 +1605,19 @@ export function BriefWorkspace({
                               type="text"
                               value={editTitle}
                               onChange={(e) => setEditTitle(e.target.value)}
-                              className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                              className="sm:col-span-2 rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                             />
                             <input
                               type="text"
                               value={editCategory}
                               onChange={(e) => setEditCategory(e.target.value)}
                               placeholder="Category"
-                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                             />
                             <select
                               value={editPriority}
                               onChange={(e) => setEditPriority(e.target.value)}
-                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                             >
                               <option value="High">High Impact</option>
                               <option value="Medium">Medium Impact</option>
@@ -1629,20 +1629,20 @@ export function BriefWorkspace({
                             value={editBody}
                             onChange={(e) => setEditBody(e.target.value)}
                             placeholder="Description"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                           />
                           <input
                             type="text"
                             value={editSecondary}
                             onChange={(e) => setEditSecondary(e.target.value)}
                             placeholder="Rationale"
-                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setEditingItemKey(null)}
-                              className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                              className="px-2.5 py-1 text-xs text-[#9A9E96]"
                             >
                               Cancel
                             </button>
@@ -1658,7 +1658,7 @@ export function BriefWorkspace({
                                 });
                                 setEditingItemKey(null);
                               }}
-                              className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                              className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                             >
                               Save
                             </button>
@@ -1674,12 +1674,12 @@ export function BriefWorkspace({
                                 interpretationConfidence={miss.interpretationConfidence}
                               />
                             </div>
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
                               <span
                                 className={
                                   miss.impact === 'High'
                                     ? 'font-medium text-[#E07A5F]'
-                                    : 'text-[#D6B87C]'
+                                    : 'text-[#FF7135]'
                                 }
                               >
                                 {miss.impact} Impact
@@ -1689,13 +1689,13 @@ export function BriefWorkspace({
                               <span aria-hidden="true">·</span>
                               {renderStatusText(miss.status)}
                             </div>
-                            <h3 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                            <h3 className="mt-1 text-sm font-semibold text-[#F7F5EE]">
                               {miss.title}
                             </h3>
                             <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
                               {miss.description}
                             </p>
-                            <p className="mt-1 text-xs text-[#8C93A0]">
+                            <p className="mt-1 text-xs text-[#9A9E96]">
                               Rationale: {miss.rationale}
                             </p>
                           </div>
@@ -1712,7 +1712,7 @@ export function BriefWorkspace({
                                 setEditPriority(miss.impact);
                               }}
                               title="Edit missing requirement"
-                              className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                              className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -1728,7 +1728,7 @@ export function BriefWorkspace({
                               className={`rounded-md p-1.5 ${
                                 miss.status === 'approved'
                                   ? 'bg-emerald-500/15 text-emerald-400'
-                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                                  : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                               }`}
                             >
                               <Check className="h-3.5 w-3.5" />
@@ -1746,8 +1746,8 @@ export function BriefWorkspace({
                               }
                               className={`rounded-md p-1.5 ${
                                 miss.status === 'rejected'
-                                  ? 'bg-[#23262D] text-[#F4F1EA]'
-                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                                  ? 'bg-[#191B16] text-[#F7F5EE]'
+                                  : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-[#E07A5F]'
                               }`}
                             >
                               {miss.status === 'rejected' ? (
@@ -1828,10 +1828,10 @@ export function BriefWorkspace({
           <SpatialCard tiltIntensity="none" className="p-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                   Prioritised Client Questions
                 </h2>
-                <p className="mt-0.5 text-xs text-[#8C93A0]">
+                <p className="mt-0.5 text-xs text-[#9A9E96]">
                   Discovery agenda ranked by scoping impact. Record client responses directly
                   under each question to raise live readiness.
                 </p>
@@ -1839,7 +1839,7 @@ export function BriefWorkspace({
               <button
                 type="button"
                 onClick={() => setShowAddQuestion((prev) => !prev)}
-                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
+                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
               >
                 <Plus className="h-3.5 w-3.5" />
                 Add Question
@@ -1857,7 +1857,7 @@ export function BriefWorkspace({
                   value={newQText}
                   onChange={(e) => setNewQText(e.target.value)}
                   placeholder="Question to ask client..."
-                  className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="sm:col-span-2 rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   required
                 />
                 <input
@@ -1865,12 +1865,12 @@ export function BriefWorkspace({
                   value={newQStakeholder}
                   onChange={(e) => setNewQStakeholder(e.target.value)}
                   placeholder="Stakeholder"
-                  className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 />
                 <select
                   value={newQPriority}
                   onChange={(e) => setNewQPriority(e.target.value as QuestionPriority)}
-                  className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 >
                   <option value="P0">P0 — Blocking</option>
                   <option value="P1">P1 — High</option>
@@ -1882,19 +1882,19 @@ export function BriefWorkspace({
                 value={newQContext}
                 onChange={(e) => setNewQContext(e.target.value)}
                 placeholder="Why this question matters for architecture or timeline"
-                className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAddQuestion(false)}
-                  className="px-3 py-1.5 text-xs text-[#9BA1AC]"
+                  className="px-3 py-1.5 text-xs text-[#9A9E96]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                  className="rounded-lg bg-[#FF7135] px-3.5 py-1.5 text-xs font-semibold text-[#080908]"
                 >
                   Add Question
                 </button>
@@ -1902,9 +1902,9 @@ export function BriefWorkspace({
             </form>
           )}
 
-          <div className="divide-y divide-[#20232A]">
+          <div className="divide-y divide-[#22251F]">
             {filterByStatus(brief.prioritisedQuestions).length === 0 ? (
-              <p className="py-6 text-sm text-[#8C93A0]">
+              <p className="py-6 text-sm text-[#9A9E96]">
                 No client questions match the selected filter.
               </p>
             ) : (
@@ -1927,19 +1927,19 @@ export function BriefWorkspace({
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
                             placeholder="Question"
-                            className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                            className="sm:col-span-2 rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                           />
                           <input
                             type="text"
                             value={editCategory}
                             onChange={(e) => setEditCategory(e.target.value)}
                             placeholder="Stakeholder"
-                            className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                           />
                           <select
                             value={editPriority}
                             onChange={(e) => setEditPriority(e.target.value)}
-                            className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                           >
                             <option value="P0">P0</option>
                             <option value="P1">P1</option>
@@ -1951,20 +1951,20 @@ export function BriefWorkspace({
                           value={editBody}
                           onChange={(e) => setEditBody(e.target.value)}
                           placeholder="Context"
-                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                         />
                         <textarea
                           rows={2}
                           value={editSecondary}
                           onChange={(e) => setEditSecondary(e.target.value)}
                           placeholder="Recorded client answer or notes..."
-                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D6B87C] focus:border-[#D6B87C] focus:outline-none"
+                          className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#FF7135] focus:border-[#FF7135] focus:outline-none"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingItemKey(null)}
-                            className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                            className="px-2.5 py-1 text-xs text-[#9A9E96]"
                           >
                             Cancel
                           </button>
@@ -1981,7 +1981,7 @@ export function BriefWorkspace({
                               });
                               setEditingItemKey(null);
                             }}
-                            className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                            className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                           >
                             Save
                           </button>
@@ -1990,14 +1990,14 @@ export function BriefWorkspace({
                     ) : (
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
                             <span
                               className={`font-mono font-semibold ${
                                 q.priority === 'P0'
                                   ? 'text-[#E07A5F]'
                                   : q.priority === 'P1'
-                                    ? 'text-[#D6B87C]'
-                                    : 'text-[#9BA1AC]'
+                                    ? 'text-[#FF7135]'
+                                    : 'text-[#9A9E96]'
                               }`}
                             >
                               {q.priority}
@@ -2007,10 +2007,10 @@ export function BriefWorkspace({
                             <span aria-hidden="true">·</span>
                             {renderStatusText(q.status)}
                           </div>
-                          <h3 className="mt-1 text-sm font-medium text-[#F4F1EA]">
+                          <h3 className="mt-1 text-sm font-medium text-[#F7F5EE]">
                             {q.question}
                           </h3>
-                          <p className="mt-1 text-xs text-[#9BA1AC]">{q.context}</p>
+                          <p className="mt-1 text-xs text-[#9A9E96]">{q.context}</p>
 
                           {isAnswering ? (
                             <div className="mt-3 space-y-2 rounded-lg border border-[#2B2F38] bg-[#0F1114] p-3">
@@ -2019,13 +2019,13 @@ export function BriefWorkspace({
                                 value={draftAnswerNote}
                                 onChange={(e) => setDraftAnswerNote(e.target.value)}
                                 placeholder="Paste or type the client's response..."
-                                className="w-full rounded-md border border-[#2A2E37] bg-[#131519] px-3 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                                className="w-full rounded-md border border-[#22251F] bg-[#131519] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                               />
                               <div className="flex justify-end gap-2">
                                 <button
                                   type="button"
                                   onClick={() => setAnsweringQuestionId(null)}
-                                  className="px-2.5 py-1 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                                  className="px-2.5 py-1 text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
                                 >
                                   Cancel
                                 </button>
@@ -2041,7 +2041,7 @@ export function BriefWorkspace({
                                     });
                                     setAnsweringQuestionId(null);
                                   }}
-                                  className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                                  className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                                 >
                                   Save Response
                                 </button>
@@ -2050,7 +2050,7 @@ export function BriefWorkspace({
                           ) : (
                             q.answerNotes && (
                               <div className="mt-2 space-y-1.5 rounded-md border border-[#262B35] bg-[#0F1114] px-3 py-2 text-xs">
-                                <p className="text-[#D6B87C]">
+                                <p className="text-[#FF7135]">
                                   Client response: {q.answerNotes}
                                 </p>
                                 {questionImpactNote[q.id] && (
@@ -2154,7 +2154,7 @@ export function BriefWorkspace({
                                 }
                               }}
                               title="Link answer to related requirements, ambiguities, and risks"
-                              className="inline-flex items-center gap-1 rounded-md border border-[#D6B87C]/35 bg-[#161B26] px-2 py-1 text-[11px] font-medium text-[#D6B87C] hover:border-[#D6B87C] disabled:opacity-50 whitespace-nowrap"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#FF7135]/35 bg-[#161B26] px-2 py-1 text-[11px] font-medium text-[#FF7135] hover:border-[#FF7135] disabled:opacity-50 whitespace-nowrap"
                             >
                               {reevaluatingQId === q.id ? (
                                 <Loader2 className="h-3 w-3 animate-spin" />
@@ -2171,7 +2171,7 @@ export function BriefWorkspace({
                               setDraftAnswerNote(q.answerNotes || '');
                             }}
                             title="Add or update client response"
-                            className="inline-flex items-center gap-1 rounded-md border border-[#272B34] bg-[#181B20] px-2.5 py-1 text-[11px] font-medium text-[#D5D1C8] hover:border-[#D6B87C]/50 hover:text-[#D6B87C] whitespace-nowrap"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#272B34] bg-[#181B20] px-2.5 py-1 text-[11px] font-medium text-[#F7F5EE] hover:border-[#FF7135]/50 hover:text-[#FF7135] whitespace-nowrap"
                           >
                             <MessageSquarePlus className="h-3 w-3" />
                             {q.answerNotes ? 'Edit Response' : 'Add Response'}
@@ -2187,7 +2187,7 @@ export function BriefWorkspace({
                               setEditPriority(q.priority);
                             }}
                             title="Edit question"
-                            className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                            className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -2202,7 +2202,7 @@ export function BriefWorkspace({
                             className={`rounded-md p-1.5 ${
                               q.status === 'approved'
                                 ? 'bg-emerald-500/15 text-emerald-400'
-                                : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                                : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                             }`}
                           >
                             <Check className="h-3.5 w-3.5" />
@@ -2221,8 +2221,8 @@ export function BriefWorkspace({
                             }
                             className={`rounded-md p-1.5 ${
                               q.status === 'rejected'
-                                ? 'bg-[#23262D] text-[#F4F1EA]'
-                                : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                                ? 'bg-[#191B16] text-[#F7F5EE]'
+                                : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-[#E07A5F]'
                             }`}
                           >
                             {q.status === 'rejected' ? (
@@ -2398,10 +2398,10 @@ export function BriefWorkspace({
           <SpatialCard tiltIntensity="none" className="p-6">
             <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-5 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                   Functional Deliverables Checklist
                 </h2>
-                <p className="mt-0.5 text-xs text-[#8C93A0]">
+                <p className="mt-0.5 text-xs text-[#9A9E96]">
                   Track shippable milestones and acceptance criteria from scoping through
                   launch.
                 </p>
@@ -2410,14 +2410,14 @@ export function BriefWorkspace({
               <div className="flex items-center gap-4">
                 <div className="w-40">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#9BA1AC]">Completion</span>
-                    <span className="font-mono font-semibold tabular-nums text-[#D6B87C]">
+                    <span className="text-[#9A9E96]">Completion</span>
+                    <span className="font-mono font-semibold tabular-nums text-[#FF7135]">
                       {deliverablesStats.pct}%
                     </span>
                   </div>
                   <div className="surface-well mt-1.5 h-2 w-full overflow-hidden rounded-full">
                     <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#C8A665] to-[#E5C98E] transition-all duration-300"
+                      className="h-full rounded-full bg-gradient-to-r from-[#FF963D] to-[#E5C98E] transition-all duration-300"
                       style={{ width: `${deliverablesStats.pct}%` }}
                     />
                   </div>
@@ -2426,7 +2426,7 @@ export function BriefWorkspace({
                 <button
                   type="button"
                   onClick={() => setShowAddDeliverable((prev) => !prev)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   Add Deliverable
@@ -2445,13 +2445,13 @@ export function BriefWorkspace({
                   value={newDelTitle}
                   onChange={(e) => setNewDelTitle(e.target.value)}
                   placeholder="Deliverable title"
-                  className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="sm:col-span-2 rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   required
                 />
                 <select
                   value={newDelPhase}
                   onChange={(e) => setNewDelPhase(e.target.value as DeliverablePhase)}
-                  className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 >
                   <option value="Phase 1: Foundation">Phase 1: Foundation</option>
                   <option value="Phase 2: Core Build">Phase 2: Core Build</option>
@@ -2463,7 +2463,7 @@ export function BriefWorkspace({
                 value={newDelDesc}
                 onChange={(e) => setNewDelDesc(e.target.value)}
                 placeholder="Deliverable description"
-                className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 required
               />
               <input
@@ -2471,19 +2471,19 @@ export function BriefWorkspace({
                 value={newDelCriteria}
                 onChange={(e) => setNewDelCriteria(e.target.value)}
                 placeholder="Acceptance criteria (optional)"
-                className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
               />
               <div className="flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAddDeliverable(false)}
-                  className="px-3 py-1.5 text-xs text-[#9BA1AC]"
+                  className="px-3 py-1.5 text-xs text-[#9A9E96]"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                  className="rounded-lg bg-[#FF7135] px-3.5 py-1.5 text-xs font-semibold text-[#080908]"
                 >
                   Add Deliverable
                 </button>
@@ -2491,9 +2491,9 @@ export function BriefWorkspace({
             </form>
           )}
 
-          <div className="divide-y divide-[#20232A]">
+          <div className="divide-y divide-[#22251F]">
             {brief.functionalDeliverables.length === 0 ? (
-              <p className="py-8 text-center text-sm text-[#8C93A0]">
+              <p className="py-8 text-center text-sm text-[#9A9E96]">
                 No deliverables listed yet. Add your first deliverable above.
               </p>
             ) : (
@@ -2509,12 +2509,12 @@ export function BriefWorkspace({
                             type="text"
                             value={editTitle}
                             onChange={(e) => setEditTitle(e.target.value)}
-                            className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                            className="sm:col-span-2 rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                           />
                           <select
                             value={editPriority}
                             onChange={(e) => setEditPriority(e.target.value)}
-                            className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                           >
                             <option value="Phase 1: Foundation">Phase 1: Foundation</option>
                             <option value="Phase 2: Core Build">Phase 2: Core Build</option>
@@ -2526,20 +2526,20 @@ export function BriefWorkspace({
                           value={editBody}
                           onChange={(e) => setEditBody(e.target.value)}
                           placeholder="Description"
-                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                         />
                         <input
                           type="text"
                           value={editSecondary}
                           onChange={(e) => setEditSecondary(e.target.value)}
                           placeholder="Acceptance criteria"
-                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                         />
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => setEditingItemKey(null)}
-                            className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                            className="px-2.5 py-1 text-xs text-[#9A9E96]"
                           >
                             Cancel
                           </button>
@@ -2555,7 +2555,7 @@ export function BriefWorkspace({
                               });
                               setEditingItemKey(null);
                             }}
-                            className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                            className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                           >
                             Save
                           </button>
@@ -2573,7 +2573,7 @@ export function BriefWorkspace({
                           onClick={() =>
                             updateDeliverable(del.id, { completed: !del.completed })
                           }
-                          className="mt-0.5 shrink-0 text-[#D6B87C] transition-colors hover:text-[#E3C88E]"
+                          className="mt-0.5 shrink-0 text-[#FF7135] transition-colors hover:text-[#FF7135]"
                         >
                           {del.completed ? (
                             <CheckSquare className="h-5 w-5" />
@@ -2583,16 +2583,16 @@ export function BriefWorkspace({
                         </button>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
-                            <span className="text-[#D6B87C]">{del.phase}</span>
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
+                            <span className="text-[#FF7135]">{del.phase}</span>
                             <span aria-hidden="true">·</span>
                             <span>{del.completed ? 'Completed' : 'Open'}</span>
                           </div>
                           <h3
                             className={`mt-1 text-sm font-medium ${
                               del.completed
-                                ? 'text-[#8C93A0] line-through'
-                                : 'text-[#F4F1EA]'
+                                ? 'text-[#9A9E96] line-through'
+                                : 'text-[#F7F5EE]'
                             }`}
                           >
                             {del.title}
@@ -2616,7 +2616,7 @@ export function BriefWorkspace({
                               setEditPriority(del.phase);
                             }}
                             title="Edit deliverable"
-                            className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                            className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -2624,7 +2624,7 @@ export function BriefWorkspace({
                             type="button"
                             onClick={() => deleteDeliverable(del.id)}
                             title="Remove deliverable"
-                            className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-red-400"
+                            className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-red-400"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>

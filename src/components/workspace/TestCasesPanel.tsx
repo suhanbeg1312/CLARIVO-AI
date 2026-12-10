@@ -139,14 +139,14 @@ export function TestCasesPanel({
         <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+              <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                 Acceptance Criteria &amp; QA Test Cases
               </h2>
               <span className="rounded border border-amber-400/35 bg-amber-500/10 px-2 py-0.5 font-mono text-[10px] text-amber-200">
                 AI-Generated Draft · Not Executed
               </span>
             </div>
-            <p className="mt-1 text-xs text-[#8C93A0]">
+            <p className="mt-1 text-xs text-[#9A9E96]">
               Structured verification scenarios linked directly to REQ-IDs. Drafts
               require QA &amp; engineering execution before marking passed.
             </p>
@@ -157,7 +157,7 @@ export function TestCasesPanel({
               value={selectedReqId}
               onChange={(e) => setSelectedReqId(e.target.value)}
               aria-label="Target requirement scope"
-              className="surface-well max-w-[230px] rounded-lg px-2.5 py-2 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+              className="surface-well max-w-[230px] rounded-lg px-2.5 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
             >
               <option value="approved">Approved / Core Requirements</option>
               <option value="all">All Test Cases View</option>
@@ -172,7 +172,7 @@ export function TestCasesPanel({
               type="button"
               disabled={isGenerating}
               onClick={handleGenerate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3.5 py-2 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:brightness-105 disabled:opacity-50 whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3.5 py-2 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] transition-all hover:brightness-105 disabled:opacity-50 whitespace-nowrap shrink-0"
             >
               {isGenerating ? (
                 <>
@@ -191,16 +191,16 @@ export function TestCasesPanel({
 
         {/* Summary & Status Filter Bar */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-4 text-xs text-[#9BA1AC]">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-[#9A9E96]">
             <span>
               Total Drafts:{' '}
-              <strong className="font-mono text-[#F4F1EA]">{testCases.length}</strong>
+              <strong className="font-mono text-[#F7F5EE]">{testCases.length}</strong>
             </span>
             <span>
               QA Approved:{' '}
               <strong className="font-mono text-emerald-400">{approvedCount}</strong>
             </span>
-            <span className="inline-flex items-center gap-1 text-[#8C93A0]">
+            <span className="inline-flex items-center gap-1 text-[#9A9E96]">
               <AlertCircle className="h-3.5 w-3.5 text-amber-300" />
               Execution status: Not executed (design review only)
             </span>
@@ -214,8 +214,8 @@ export function TestCasesPanel({
                 onClick={() => setStatusFilter(status)}
                 className={`rounded-lg px-2.5 py-1 text-xs capitalize transition-colors ${
                   statusFilter === status
-                    ? 'border border-white/10 bg-[#1B1F27] text-[#F4F1EA] font-medium'
-                    : 'text-[#8C93A0] hover:text-[#F4F1EA]'
+                    ? 'border border-white/10 bg-[#1B1F27] text-[#F7F5EE] font-medium'
+                    : 'text-[#9A9E96] hover:text-[#F7F5EE]'
                 }`}
               >
                 {status}
@@ -234,10 +234,10 @@ export function TestCasesPanel({
           {filtered.length === 0 ? (
             <div className="py-12 text-center">
               <FlaskConical className="mx-auto h-7 w-7 text-[#6E91B8]" />
-              <p className="mt-2.5 text-sm font-medium text-[#E5E0D5]">
+              <p className="mt-2.5 text-sm font-medium text-[#F7F5EE]">
                 No QA test cases generated for this filter yet.
               </p>
-              <p className="mt-1 text-xs text-[#8C93A0]">
+              <p className="mt-1 text-xs text-[#9A9E96]">
                 Select approved requirements or a specific REQ-ID above and click
                 &ldquo;Generate Draft Test Cases&rdquo;.
               </p>
@@ -254,21 +254,21 @@ export function TestCasesPanel({
                   }`}
                 >
                   {isEditing ? (
-                    <div className="space-y-3 rounded-xl border border-[#D6B87C]/35 bg-[#0D1017] p-4">
+                    <div className="space-y-3 rounded-xl border border-[#FF7135]/35 bg-[#050605] p-4">
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-4">
                         <input
                           type="text"
                           value={editTitle}
                           onChange={(e) => setEditTitle(e.target.value)}
                           placeholder="Test case title"
-                          className="sm:col-span-3 rounded-lg border border-[#D6B87C]/50 bg-[#11151F] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                          className="sm:col-span-3 rounded-lg border border-[#FF7135]/50 bg-[#11130F] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
                         />
                         <select
                           value={editPriority}
                           onChange={(e) =>
                             setEditPriority(e.target.value as PriorityLevel)
                           }
-                          className="rounded-lg border border-white/10 bg-[#11151F] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                          className="rounded-lg border border-white/10 bg-[#11130F] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
                         >
                           <option value="Must-Have">Must-Have</option>
                           <option value="Should-Have">Should-Have</option>
@@ -276,56 +276,56 @@ export function TestCasesPanel({
                         </select>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-[#8C93A0]">
+                        <label className="block text-[11px] text-[#9A9E96]">
                           Preconditions
                         </label>
                         <input
                           type="text"
                           value={editPreconditions}
                           onChange={(e) => setEditPreconditions(e.target.value)}
-                          className="surface-well mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-[#F4F1EA]"
+                          className="surface-well mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-[#F7F5EE]"
                         />
                       </div>
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
                         <div>
-                          <label className="block text-[11px] text-[#8C93A0]">
+                          <label className="block text-[11px] text-[#9A9E96]">
                             Acceptance Criteria (one per line)
                           </label>
                           <textarea
                             rows={3}
                             value={editCriteria}
                             onChange={(e) => setEditCriteria(e.target.value)}
-                            className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F4F1EA]"
+                            className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F7F5EE]"
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] text-[#8C93A0]">
+                          <label className="block text-[11px] text-[#9A9E96]">
                             Test Steps (one per line)
                           </label>
                           <textarea
                             rows={3}
                             value={editSteps}
                             onChange={(e) => setEditSteps(e.target.value)}
-                            className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F4F1EA]"
+                            className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#F7F5EE]"
                           />
                         </div>
                       </div>
                       <div>
-                        <label className="block text-[11px] text-[#8C93A0]">
+                        <label className="block text-[11px] text-[#9A9E96]">
                           Expected Result
                         </label>
                         <input
                           type="text"
                           value={editExpected}
                           onChange={(e) => setEditExpected(e.target.value)}
-                          className="surface-well mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-[#F4F1EA]"
+                          className="surface-well mt-1 w-full rounded-lg px-3 py-1.5 text-xs text-[#F7F5EE]"
                         />
                       </div>
                       <div className="flex justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="px-3 py-1 text-xs text-[#9BA1AC]"
+                          className="px-3 py-1 text-xs text-[#9A9E96]"
                         >
                           Cancel
                         </button>
@@ -353,7 +353,7 @@ export function TestCasesPanel({
                             });
                             setEditingId(null);
                           }}
-                          className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#090A0D]"
+                          className="rounded-md bg-[#FF7135] px-3 py-1 text-xs font-semibold text-[#080908]"
                         >
                           Save Test Case
                         </button>
@@ -363,13 +363,13 @@ export function TestCasesPanel({
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                       <div className="min-w-0 flex-1 space-y-2.5">
                         <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                          <span className="font-mono font-semibold text-[#D6B87C]">
+                          <span className="font-mono font-semibold text-[#FF7135]">
                             {tc.testCaseCode}
                           </span>
-                          <span className="rounded border border-white/10 bg-[#121620] px-1.5 py-0.5 font-mono text-[10px] text-[#9EC1E6]">
+                          <span className="rounded border border-white/10 bg-[#11130F] px-1.5 py-0.5 font-mono text-[10px] text-[#9EC1E6]">
                             Linked: {tc.relatedReqCode || reqMatch?.code || tc.relatedReqId}
                           </span>
-                          <span className="text-[#8C93A0]">· {tc.priority}</span>
+                          <span className="text-[#9A9E96]">· {tc.priority}</span>
                           <span className="rounded border border-amber-400/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
                             AI Draft · Not Executed
                           </span>
@@ -379,32 +379,32 @@ export function TestCasesPanel({
                                 ? 'text-emerald-400'
                                 : tc.status === 'rejected'
                                   ? 'text-[#7B8290]'
-                                  : 'text-[#D6B87C]'
+                                  : 'text-[#FF7135]'
                             }
                           >
                             {tc.status}
                           </span>
                         </div>
 
-                        <h3 className="text-sm font-medium text-[#F4F1EA]">
+                        <h3 className="text-sm font-medium text-[#F7F5EE]">
                           {tc.title}
                         </h3>
 
                         {reqMatch && (
-                          <p className="text-[11px] text-[#8C93A0]">
+                          <p className="text-[11px] text-[#9A9E96]">
                             Requirement: {reqMatch.title}
                           </p>
                         )}
 
                         <p className="text-xs text-[#B6BCC8]">
-                          <span className="font-medium text-[#E5E0D5]">Preconditions: </span>
+                          <span className="font-medium text-[#F7F5EE]">Preconditions: </span>
                           {tc.preconditions}
                         </p>
 
                         <div className="grid grid-cols-1 gap-3 pt-1 md:grid-cols-2">
                           {tc.acceptanceCriteria.length > 0 && (
-                            <div className="rounded-lg border border-white/[0.06] bg-[#0D1017] p-3">
-                              <p className="font-mono text-[10px] uppercase tracking-wide text-[#D6B87C]">
+                            <div className="rounded-lg border border-white/[0.06] bg-[#050605] p-3">
+                              <p className="font-mono text-[10px] uppercase tracking-wide text-[#FF7135]">
                                 Acceptance Criteria
                               </p>
                               <ul className="mt-1.5 space-y-1 text-xs text-[#C9C5BC]">
@@ -415,7 +415,7 @@ export function TestCasesPanel({
                             </div>
                           )}
 
-                          <div className="rounded-lg border border-white/[0.06] bg-[#0D1017] p-3">
+                          <div className="rounded-lg border border-white/[0.06] bg-[#050605] p-3">
                             <p className="font-mono text-[10px] uppercase tracking-wide text-[#9EC1E6]">
                               Execution Steps
                             </p>
@@ -448,7 +448,7 @@ export function TestCasesPanel({
                           className={`rounded-md p-1.5 transition-colors ${
                             tc.status === 'approved'
                               ? 'bg-emerald-500/20 text-emerald-300'
-                              : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                              : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-emerald-400'
                           }`}
                         >
                           <Check className="h-3.5 w-3.5" />
@@ -460,7 +460,7 @@ export function TestCasesPanel({
                           className={`rounded-md p-1.5 transition-colors ${
                             tc.status === 'rejected'
                               ? 'bg-red-500/15 text-red-300'
-                              : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-red-400'
+                              : 'text-[#9A9E96] hover:bg-[#191B16] hover:text-red-400'
                           }`}
                         >
                           <X className="h-3.5 w-3.5" />
@@ -477,7 +477,7 @@ export function TestCasesPanel({
                             setEditPriority(tc.priority);
                           }}
                           title="Edit test case"
-                          className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                          className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -485,7 +485,7 @@ export function TestCasesPanel({
                           type="button"
                           onClick={() => onRemoveTestCase(tc.id)}
                           title="Delete test case"
-                          className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-red-400"
+                          className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-red-400"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

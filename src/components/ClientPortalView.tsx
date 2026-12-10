@@ -196,19 +196,19 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#090A0D] text-[#F4F1EA]">
-      <header className="border-b border-white/[0.08] bg-[#0B0D12]">
+    <div className="min-h-screen bg-[#080908] text-[#F7F5EE]">
+      <header className="border-b border-white/[0.08] bg-[#050605]">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-[#D6B87C]" />
-            <span className="font-display text-base font-semibold tracking-wider text-[#F4F1EA]">
+            <ShieldCheck className="h-5 w-5 text-[#FF7135]" />
+            <span className="font-display text-base font-semibold tracking-wider text-[#F7F5EE]">
               CLARIVO
             </span>
-            <span className="text-xs text-[#8C93A0]">· Client Scope Review</span>
+            <span className="text-xs text-[#9A9E96]">· Client Scope Review</span>
           </div>
           {portal && (
-            <span className="inline-flex items-center gap-1.5 text-xs text-[#8C93A0]">
-              <Clock className="h-3.5 w-3.5 text-[#D6B87C]" />
+            <span className="inline-flex items-center gap-1.5 text-xs text-[#9A9E96]">
+              <Clock className="h-3.5 w-3.5 text-[#FF7135]" />
               Expires {new Date(portal.expiresAt).toLocaleDateString()}
             </span>
           )}
@@ -217,25 +217,25 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
 
       <main className="mx-auto max-w-4xl px-5 py-8">
         {loading ? (
-          <div className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#101217] py-16 text-sm text-[#9BA1AC]">
-            <Loader2 className="h-4 w-4 animate-spin text-[#D6B87C]" />
+          <div className="flex items-center justify-center gap-2 rounded-xl border border-white/[0.08] bg-[#050605] py-16 text-sm text-[#9A9E96]">
+            <Loader2 className="h-4 w-4 animate-spin text-[#FF7135]" />
             Verifying client review link...
           </div>
         ) : error || !portal ? (
           <div className="rounded-xl border border-red-500/30 bg-[#11131A] p-8 text-center">
             <AlertTriangle className="mx-auto h-8 w-8 text-amber-300" />
-            <h1 className="mt-3 font-display text-xl font-semibold text-[#F4F1EA]">
+            <h1 className="mt-3 font-display text-xl font-semibold text-[#F7F5EE]">
               Review Link Unavailable
             </h1>
-            <p className="mx-auto mt-2 max-w-md text-sm text-[#9BA1AC]">
+            <p className="mx-auto mt-2 max-w-md text-sm text-[#9A9E96]">
               {error || 'This link has expired or been revoked.'}
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-7">
-            <section className="rounded-2xl border border-white/[0.08] bg-[#101217] p-6">
-              <p className="text-xs font-medium text-[#D6B87C]">{portal.clientName}</p>
-              <h1 className="mt-1 font-display text-2xl font-semibold text-[#F4F1EA]">
+            <section className="rounded-2xl border border-white/[0.08] bg-[#050605] p-6">
+              <p className="text-xs font-medium text-[#FF7135]">{portal.clientName}</p>
+              <h1 className="mt-1 font-display text-2xl font-semibold text-[#F7F5EE]">
                 {portal.projectTitle}
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[#C9C5BC]">
@@ -254,11 +254,11 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
             </section>
 
             {portal.sharedRequirements.length > 0 && (
-              <section className="rounded-2xl border border-white/[0.08] bg-[#101217] p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+              <section className="rounded-2xl border border-white/[0.08] bg-[#050605] p-6">
+                <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                   Proposed Requirements Sign-Off
                 </h2>
-                <p className="mt-1 text-xs text-[#8C93A0]">
+                <p className="mt-1 text-xs text-[#9A9E96]">
                   Confirm whether each requirement matches your expectations or requires
                   further discussion.
                 </p>
@@ -274,13 +274,13 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                           <div>
                             <div className="flex items-center gap-2 text-xs">
-                              <span className="font-mono font-semibold text-[#D6B87C]">
+                              <span className="font-mono font-semibold text-[#FF7135]">
                                 {req.reqCode}
                               </span>
-                              <span className="text-[#8C93A0]">· {req.priority}</span>
-                              <span className="text-[#8C93A0]">· {req.category}</span>
+                              <span className="text-[#9A9E96]">· {req.priority}</span>
+                              <span className="text-[#9A9E96]">· {req.category}</span>
                             </div>
-                            <h3 className="mt-1 text-sm font-medium text-[#F4F1EA]">
+                            <h3 className="mt-1 text-sm font-medium text-[#F7F5EE]">
                               {req.title}
                             </h3>
                             <p className="mt-1 text-xs leading-relaxed text-[#A3A9B5]">
@@ -318,8 +318,8 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                                         ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
                                         : btn.id === 'rejected'
                                           ? 'border-red-400/50 bg-red-500/20 text-red-200'
-                                          : 'border-[#D6B87C]/60 bg-[#D6B87C]/15 text-[#D6B87C]'
-                                      : 'border-white/10 bg-[#14171D] text-[#9BA1AC] hover:text-[#F4F1EA]'
+                                          : 'border-[#FF7135]/60 bg-[#FF7135]/15 text-[#FF7135]'
+                                      : 'border-white/10 bg-[#050605] text-[#9A9E96] hover:text-[#F7F5EE]'
                                   }`}
                                 >
                                   <Icon className="h-3 w-3" />
@@ -340,7 +340,7 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                             }))
                           }
                           placeholder="Optional note or clarification..."
-                          className="w-full rounded-lg border border-white/[0.08] bg-[#0B0D12] px-3 py-1.5 text-xs text-[#F4F1EA] placeholder:text-[#636A77] focus:border-[#D6B87C] focus:outline-none"
+                          className="w-full rounded-lg border border-white/[0.08] bg-[#050605] px-3 py-1.5 text-xs text-[#F7F5EE] placeholder:text-[#9A9E96] focus:border-[#FF7135] focus:outline-none"
                         />
                       </div>
                     );
@@ -350,11 +350,11 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
             )}
 
             {portal.sharedQuestions.length > 0 && (
-              <section className="rounded-2xl border border-white/[0.08] bg-[#101217] p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+              <section className="rounded-2xl border border-white/[0.08] bg-[#050605] p-6">
+                <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                   Clarification Questions
                 </h2>
-                <p className="mt-1 text-xs text-[#8C93A0]">
+                <p className="mt-1 text-xs text-[#9A9E96]">
                   Please provide brief answers so the delivery team can finalize scope.
                 </p>
                 <div className="mt-4 space-y-4">
@@ -363,14 +363,14 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                       key={q.id}
                       className="rounded-xl border border-white/[0.06] bg-[#0C0E14] p-4"
                     >
-                      <div className="flex items-center gap-2 text-[11px] text-[#8C93A0]">
-                        <span className="font-mono font-semibold text-[#D6B87C]">
+                      <div className="flex items-center gap-2 text-[11px] text-[#9A9E96]">
+                        <span className="font-mono font-semibold text-[#FF7135]">
                           {q.priority}
                         </span>
                         <span>· {q.targetStakeholder}</span>
                       </div>
-                      <p className="mt-1 text-sm font-medium text-[#F4F1EA]">{q.question}</p>
-                      <p className="mt-1 text-xs text-[#8C93A0]">{q.context}</p>
+                      <p className="mt-1 text-sm font-medium text-[#F7F5EE]">{q.question}</p>
+                      <p className="mt-1 text-xs text-[#9A9E96]">{q.context}</p>
                       <textarea
                         rows={2}
                         value={questionAnswers[q.id] || ''}
@@ -381,7 +381,7 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                           }))
                         }
                         placeholder="Your answer..."
-                        className="mt-2.5 w-full rounded-lg border border-white/[0.08] bg-[#10131B] p-2.5 text-xs text-[#F4F1EA] placeholder:text-[#636A77] focus:border-[#D6B87C] focus:outline-none"
+                        className="mt-2.5 w-full rounded-lg border border-white/[0.08] bg-[#050605] p-2.5 text-xs text-[#F7F5EE] placeholder:text-[#9A9E96] focus:border-[#FF7135] focus:outline-none"
                       />
                     </div>
                   ))}
@@ -390,8 +390,8 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
             )}
 
             {portal.sharedChangeProposals.length > 0 && (
-              <section className="rounded-2xl border border-white/[0.08] bg-[#101217] p-6">
-                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+              <section className="rounded-2xl border border-white/[0.08] bg-[#050605] p-6">
+                <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
                   Scope Change Proposals
                 </h2>
                 <div className="mt-4 space-y-4">
@@ -405,11 +405,11 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                         key={chg.id}
                         className="rounded-xl border border-white/[0.06] bg-[#0C0E14] p-4 space-y-2.5"
                       >
-                        <p className="text-sm font-medium text-[#F4F1EA]">
+                        <p className="text-sm font-medium text-[#F7F5EE]">
                           {chg.proposedChange}
                         </p>
                         <p className="text-xs text-[#B6BCC8]">{chg.impactSummary}</p>
-                        <p className="text-xs text-[#D6B87C]">
+                        <p className="text-xs text-[#FF7135]">
                           Timeline &amp; Complexity: {chg.timelineAndComplexityImpact}
                         </p>
                         <div className="flex flex-wrap items-center gap-2 pt-1">
@@ -426,8 +426,8 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                                 }
                                 className={`rounded-lg border px-2.5 py-1 text-xs capitalize ${
                                   state.decision === dec
-                                    ? 'border-[#D6B87C] bg-[#D6B87C]/15 text-[#D6B87C]'
-                                    : 'border-white/10 text-[#9BA1AC]'
+                                    ? 'border-[#FF7135] bg-[#FF7135]/15 text-[#FF7135]'
+                                    : 'border-white/10 text-[#9A9E96]'
                                 }`}
                               >
                                 {dec.replace('_', ' ')}
@@ -442,24 +442,24 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
               </section>
             )}
 
-            <section className="rounded-2xl border border-white/[0.08] bg-[#101217] p-6 space-y-4">
-              <h2 className="font-display text-base font-semibold text-[#F4F1EA]">
+            <section className="rounded-2xl border border-white/[0.08] bg-[#050605] p-6 space-y-4">
+              <h2 className="font-display text-base font-semibold text-[#F7F5EE]">
                 Submit Sign-Off
               </h2>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="block text-xs text-[#8C93A0]">Your Name *</label>
+                  <label className="block text-xs text-[#9A9E96]">Your Name *</label>
                   <input
                     type="text"
                     required
                     value={reviewerName}
                     onChange={(e) => setReviewerName(e.target.value)}
                     placeholder="e.g. Alex Rivera"
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#050605] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[#8C93A0]">
+                  <label className="block text-xs text-[#9A9E96]">
                     Email (optional)
                   </label>
                   <input
@@ -467,12 +467,12 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                     value={reviewerEmail}
                     onChange={(e) => setReviewerEmail(e.target.value)}
                     placeholder="alex@company.com"
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#0B0D12] px-3 py-2 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#050605] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   />
                 </div>
               </div>
               <div>
-                <label className="block text-xs text-[#8C93A0]">
+                <label className="block text-xs text-[#9A9E96]">
                   Additional Comments
                 </label>
                 <textarea
@@ -480,7 +480,7 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                   value={generalComment}
                   onChange={(e) => setGeneralComment(e.target.value)}
                   placeholder="Any final alignment notes..."
-                  className="mt-1 w-full rounded-lg border border-white/10 bg-[#0B0D12] p-2.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-white/10 bg-[#050605] p-2.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 />
               </div>
 
@@ -492,7 +492,7 @@ export function ClientPortalView({ token }: ClientPortalViewProps) {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-5 py-2.5 text-xs font-semibold text-[#090A0D] hover:brightness-105 disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-5 py-2.5 text-xs font-semibold text-[#080908] hover:brightness-105 disabled:opacity-50"
                 >
                   {submitting ? (
                     <>

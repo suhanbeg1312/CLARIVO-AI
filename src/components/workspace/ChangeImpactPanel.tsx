@@ -24,8 +24,8 @@ interface ChangeImpactPanelProps {
 }
 
 const SEVERITY_BADGE: Record<ChangeImpactSeverity, string> = {
-  Low: 'border-white/15 bg-[#141720] text-[#9BA1AC]',
-  Medium: 'border-[#D6B87C]/40 bg-[#D6B87C]/10 text-[#D6B87C]',
+  Low: 'border-white/15 bg-[#141720] text-[#9A9E96]',
+  Medium: 'border-[#FF7135]/40 bg-[#FF7135]/10 text-[#FF7135]',
   High: 'border-[#E07A5F]/45 bg-[#E07A5F]/15 text-[#F2A18D]',
   Critical: 'border-red-500/50 bg-red-500/15 text-red-200',
 };
@@ -96,10 +96,10 @@ export function ChangeImpactPanel({
     <section aria-label="Scope change impact intelligence" className="space-y-6">
       <SpatialCard tiltIntensity="none" className="p-6">
         <div className="border-b border-white/[0.06] pb-4">
-          <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+          <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
             Scope Change Impact Intelligence
           </h2>
-          <p className="mt-0.5 text-xs text-[#8C93A0]">
+          <p className="mt-0.5 text-xs text-[#9A9E96]">
             Evaluate a new client request or requirement modification against the approved
             scope before committing changes. Approved requirements are never modified until
             explicitly accepted.
@@ -120,7 +120,7 @@ export function ChangeImpactPanel({
                 value={targetReqId}
                 onChange={(e) => setTargetReqId(e.target.value)}
                 disabled={isAnalyzing}
-                className="surface-well mt-1.5 w-full rounded-lg px-3 py-2.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                className="surface-well mt-1.5 w-full rounded-lg px-3 py-2.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
               >
                 <option value="">General Scope Addition / New Request</option>
                 {allReqs.map((r) => (
@@ -148,7 +148,7 @@ export function ChangeImpactPanel({
                 }}
                 disabled={isAnalyzing}
                 placeholder='e.g. "In addition to domestic bank transfers, the platform must support international card payments in EUR and GBP with automated FX conversion."'
-                className="surface-well mt-1.5 w-full rounded-xl p-3 text-sm text-[#F4F1EA] placeholder:text-[#5F6673] focus:border-[#D6B87C] focus:outline-none"
+                className="surface-well mt-1.5 w-full rounded-xl p-3 text-sm text-[#F7F5EE] placeholder:text-[#5F6673] focus:border-[#FF7135] focus:outline-none"
               />
             </div>
           </div>
@@ -167,7 +167,7 @@ export function ChangeImpactPanel({
             <button
               type="submit"
               disabled={isAnalyzing || proposedChange.trim().length < 10}
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-4 py-2 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-4 py-2 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap"
             >
               {isAnalyzing ? (
                 <>
@@ -192,7 +192,7 @@ export function ChangeImpactPanel({
           <p className="mt-2.5 text-sm font-medium text-[#F1EEE7]">
             No scope change proposals recorded yet
           </p>
-          <p className="mt-1 text-xs text-[#8C93A0]">
+          <p className="mt-1 text-xs text-[#9A9E96]">
             Submit a new client ask above to assess affected requirements, risks, and
             deliverables before accepting it into the brief.
           </p>
@@ -216,7 +216,7 @@ export function ChangeImpactPanel({
                         proposal.status === 'accepted'
                           ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
                           : proposal.status === 'rejected'
-                            ? 'border-white/15 bg-[#171A22] text-[#8C93A0]'
+                            ? 'border-white/15 bg-[#171A22] text-[#9A9E96]'
                             : proposal.status === 'clarification_requested'
                               ? 'border-[#6E91B8]/40 bg-[#101A2B] text-[#9EC1E6]'
                               : 'border-amber-500/40 bg-amber-500/15 text-amber-200'
@@ -228,7 +228,7 @@ export function ChangeImpactPanel({
                       {new Date(proposal.createdAt).toLocaleString()}
                     </span>
                   </div>
-                  <p className="mt-2 text-sm font-medium text-[#F4F1EA]">
+                  <p className="mt-2 text-sm font-medium text-[#F7F5EE]">
                     {proposal.impactSummary}
                   </p>
                 </div>
@@ -242,8 +242,8 @@ export function ChangeImpactPanel({
                     {proposal.originalScopeSummary}
                   </p>
                 </div>
-                <div className="rounded-xl border border-[#D6B87C]/30 bg-[#111520] p-4">
-                  <p className="font-mono text-[11px] text-[#D6B87C]">PROPOSED CHANGE</p>
+                <div className="rounded-xl border border-[#FF7135]/30 bg-[#111520] p-4">
+                  <p className="font-mono text-[11px] text-[#FF7135]">PROPOSED CHANGE</p>
                   <p className="mt-1.5 text-xs leading-relaxed text-[#F1EEE7]">
                     {proposal.proposedChange}
                   </p>
@@ -268,8 +268,8 @@ export function ChangeImpactPanel({
                             key={idx}
                             className="rounded-lg border border-white/[0.05] bg-[#0C0F16] px-3 py-2 text-xs"
                           >
-                            <span className="font-medium text-[#D6B87C]">{item.title}</span>
-                            <p className="mt-0.5 text-[#9BA1AC]">{item.impactReason}</p>
+                            <span className="font-medium text-[#FF7135]">{item.title}</span>
+                            <p className="mt-0.5 text-[#9A9E96]">{item.impactReason}</p>
                           </li>
                         ))}
                       </ul>
@@ -287,12 +287,12 @@ export function ChangeImpactPanel({
                           className="rounded-lg border border-white/[0.05] bg-[#0C0F16] px-3 py-2 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-medium text-[#F4F1EA]">{req.title}</span>
+                            <span className="font-medium text-[#F7F5EE]">{req.title}</span>
                             <span className="font-mono text-[10px] text-[#6E91B8]">
                               {req.priority}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[#9BA1AC]">{req.description}</p>
+                          <p className="mt-0.5 text-[#9A9E96]">{req.description}</p>
                         </li>
                       ))}
                     </ul>
@@ -312,11 +312,11 @@ export function ChangeImpactPanel({
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-medium text-[#F2A18D]">{r.title}</span>
-                            <span className="text-[10px] text-[#8C93A0]">
+                            <span className="text-[10px] text-[#9A9E96]">
                               {r.severity} · {r.dimension}
                             </span>
                           </div>
-                          <p className="mt-0.5 text-[#9BA1AC]">Mitigation: {r.mitigation}</p>
+                          <p className="mt-0.5 text-[#9A9E96]">Mitigation: {r.mitigation}</p>
                         </li>
                       ))}
                     </ul>
@@ -328,12 +328,12 @@ export function ChangeImpactPanel({
                     </h4>
                     <div className="mt-1.5 space-y-2 rounded-lg border border-white/[0.05] bg-[#0C0F16] p-3 text-xs text-[#B6BCC8]">
                       <p>
-                        <span className="font-medium text-[#E5E0D5]">Timeline &amp; Complexity: </span>
+                        <span className="font-medium text-[#F7F5EE]">Timeline &amp; Complexity: </span>
                         {proposal.timelineAndComplexityImpact}
                       </p>
                       {proposal.affectedDependencies.length > 0 && (
                         <p>
-                          <span className="font-medium text-[#E5E0D5]">Dependencies: </span>
+                          <span className="font-medium text-[#F7F5EE]">Dependencies: </span>
                           {proposal.affectedDependencies.join(' · ')}
                         </p>
                       )}
@@ -341,7 +341,7 @@ export function ChangeImpactPanel({
                         <ul className="space-y-1 border-t border-white/[0.05] pt-2">
                           {proposal.deliverablesAffected.map((d, idx) => (
                             <li key={idx}>
-                              <span className="text-[#D6B87C]">{d.title}:</span>{' '}
+                              <span className="text-[#FF7135]">{d.title}:</span>{' '}
                               {d.modificationNeeded}
                             </li>
                           ))}
@@ -354,7 +354,7 @@ export function ChangeImpactPanel({
 
               {proposal.recommendedActions.length > 0 && (
                 <div className="mt-4 rounded-lg border border-white/[0.06] bg-[#0A0D13] p-3.5 text-xs">
-                  <p className="font-medium text-[#D6B87C]">Recommended Actions</p>
+                  <p className="font-medium text-[#FF7135]">Recommended Actions</p>
                   <ul className="mt-1.5 space-y-1 text-[#B6BCC8]">
                     {proposal.recommendedActions.map((act, idx) => (
                       <li key={idx}>• {act}</li>
@@ -369,7 +369,7 @@ export function ChangeImpactPanel({
                   <button
                     type="button"
                     onClick={() => onRejectProposal(proposal.id)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#12151D] px-3 py-1.5 text-xs font-medium text-[#9BA1AC] hover:border-[#E07A5F]/40 hover:text-[#F2A18D]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#11130F] px-3 py-1.5 text-xs font-medium text-[#9A9E96] hover:border-[#E07A5F]/40 hover:text-[#F2A18D]"
                   >
                     <X className="h-3.5 w-3.5" />
                     Reject Change
@@ -389,7 +389,7 @@ export function ChangeImpactPanel({
                   <button
                     type="button"
                     onClick={() => onAcceptProposal(proposal)}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3.5 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#FF7135] to-[#FF963D] px-3.5 py-1.5 text-xs font-semibold text-[#080908] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105"
                   >
                     <Check className="h-3.5 w-3.5" />
                     Accept &amp; Apply Change

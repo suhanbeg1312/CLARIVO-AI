@@ -225,10 +225,10 @@ export function DependenciesPanel({
       <SpatialCard tiltIntensity="none" className="p-6">
         <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+            <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
               Requirement Dependency Graph
             </h2>
-            <p className="mt-0.5 text-xs text-[#8C93A0]">
+            <p className="mt-0.5 text-xs text-[#9A9E96]">
               Visualize prerequisite links, technical component dependencies, and
               dependency conflicts across the project scope.
             </p>
@@ -238,16 +238,16 @@ export function DependenciesPanel({
             type="button"
             disabled={isSuggesting}
             onClick={handleSuggestWithAI}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3.5 py-2 text-xs font-medium text-[#E5E0D5] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/60 hover:text-[#D6B87C] disabled:opacity-50 whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3.5 py-2 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#FF7135]/60 hover:text-[#FF7135] disabled:opacity-50 whitespace-nowrap shrink-0"
           >
             {isSuggesting ? (
               <>
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#D6B87C]" />
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[#FF7135]" />
                 Mapping Dependencies...
               </>
             ) : (
               <>
-                <Sparkles className="h-3.5 w-3.5 text-[#D6B87C]" />
+                <Sparkles className="h-3.5 w-3.5 text-[#FF7135]" />
                 Auto-Map with AI
               </>
             )}
@@ -297,8 +297,8 @@ export function DependenciesPanel({
                   d.relationType === 'conflicts_with'
                     ? '#E07A5F'
                     : d.relationType === 'blocks'
-                      ? '#E0A96D'
-                      : '#D6B87C';
+                      ? '#FF963D'
+                      : '#FF7135';
 
                 const midX = (x1 + x2) / 2;
                 return (
@@ -346,7 +346,7 @@ export function DependenciesPanel({
                       fill={isSelected ? '#192236' : '#10141D'}
                       stroke={
                         isSelected
-                          ? '#D6B87C'
+                          ? '#FF7135'
                           : isConnected
                             ? '#6E91B8'
                             : 'rgba(255,255,255,0.12)'
@@ -356,7 +356,7 @@ export function DependenciesPanel({
                     <text
                       x={10}
                       y={17}
-                      fill="#D6B87C"
+                      fill="#FF7135"
                       fontSize="10"
                       fontFamily="monospace"
                     >
@@ -386,13 +386,13 @@ export function DependenciesPanel({
         {/* Add Dependency Relationship Form */}
         <form
           onSubmit={handleAdd}
-          className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-white/[0.07] bg-[#0D1017] p-4 lg:grid-cols-12"
+          className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-white/[0.07] bg-[#050605] p-4 lg:grid-cols-12"
         >
           <select
             value={sourceId}
             onChange={(e) => setSourceId(e.target.value)}
             aria-label="Source requirement"
-            className="surface-well rounded-lg px-3 py-2 text-xs text-[#F4F1EA] lg:col-span-3"
+            className="surface-well rounded-lg px-3 py-2 text-xs text-[#F7F5EE] lg:col-span-3"
           >
             {reqOptions.map((r) => (
               <option key={r.id} value={r.id}>
@@ -407,7 +407,7 @@ export function DependenciesPanel({
               setRelationType(e.target.value as DependencyRelationType)
             }
             aria-label="Dependency type"
-            className="surface-well rounded-lg px-3 py-2 text-xs text-[#D6B87C] lg:col-span-2"
+            className="surface-well rounded-lg px-3 py-2 text-xs text-[#FF7135] lg:col-span-2"
           >
             <option value="requires">requires</option>
             <option value="blocks">blocks</option>
@@ -419,7 +419,7 @@ export function DependenciesPanel({
             value={targetId}
             onChange={(e) => setTargetId(e.target.value)}
             aria-label="Target requirement or component"
-            className="surface-well rounded-lg px-3 py-2 text-xs text-[#F4F1EA] lg:col-span-3"
+            className="surface-well rounded-lg px-3 py-2 text-xs text-[#F7F5EE] lg:col-span-3"
           >
             <option value="comp-custom">+ Technical Component...</option>
             {reqOptions.map((r) => (
@@ -435,7 +435,7 @@ export function DependenciesPanel({
               value={customTargetLabel}
               onChange={(e) => setCustomTargetLabel(e.target.value)}
               placeholder="Component (e.g. Payment Gateway)"
-              className="surface-well rounded-lg px-3 py-2 text-xs text-[#F4F1EA] lg:col-span-2"
+              className="surface-well rounded-lg px-3 py-2 text-xs text-[#F7F5EE] lg:col-span-2"
               required
             />
           )}
@@ -445,7 +445,7 @@ export function DependenciesPanel({
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Why this dependency exists..."
-            className={`surface-well rounded-lg px-3 py-2 text-xs text-[#F4F1EA] ${
+            className={`surface-well rounded-lg px-3 py-2 text-xs text-[#F7F5EE] ${
               targetId === 'comp-custom' ? 'lg:col-span-2' : 'lg:col-span-3'
             }`}
             required
@@ -453,7 +453,7 @@ export function DependenciesPanel({
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#D6B87C] px-3 py-2 text-xs font-semibold text-[#090A0D] hover:brightness-105 lg:col-span-1"
+            className="inline-flex items-center justify-center gap-1 rounded-lg bg-[#FF7135] px-3 py-2 text-xs font-semibold text-[#080908] hover:brightness-105 lg:col-span-1"
           >
             <Plus className="h-3.5 w-3.5" />
             Link
@@ -465,7 +465,7 @@ export function DependenciesPanel({
           {deps.length === 0 ? (
             <div className="py-10 text-center">
               <GitBranch className="mx-auto h-6 w-6 text-[#6E91B8]" />
-              <p className="mt-2 text-xs text-[#8C93A0]">
+              <p className="mt-2 text-xs text-[#9A9E96]">
                 No dependency relationships mapped yet. Click Auto-Map with AI or link two
                 items above.
               </p>
@@ -485,7 +485,7 @@ export function DependenciesPanel({
                         {src?.code ? `${src.code}: ` : ''}
                         {src?.label || dep.sourceId}
                       </span>
-                      <span className="rounded border border-white/10 bg-[#121620] px-1.5 py-0.5 font-mono text-[10px] text-[#D6B87C]">
+                      <span className="rounded border border-white/10 bg-[#11130F] px-1.5 py-0.5 font-mono text-[10px] text-[#FF7135]">
                         {dep.relationType}
                       </span>
                       <span className="font-medium text-[#9EC1E6]">
@@ -493,14 +493,14 @@ export function DependenciesPanel({
                         {tgt?.label || dep.targetLabel || dep.targetId}
                       </span>
                     </div>
-                    <p className="mt-1 text-[11px] text-[#8C93A0]">{dep.reason}</p>
+                    <p className="mt-1 text-[11px] text-[#9A9E96]">{dep.reason}</p>
                   </div>
 
                   <button
                     type="button"
                     onClick={() => onRemoveDependency(dep.id)}
                     title="Remove dependency"
-                    className="rounded p-1.5 text-[#7B8290] hover:bg-[#1D2027] hover:text-red-400"
+                    className="rounded p-1.5 text-[#7B8290] hover:bg-[#191B16] hover:text-red-400"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

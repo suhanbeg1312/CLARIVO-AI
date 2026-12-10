@@ -28,7 +28,7 @@ export function ReadinessGauge({ readiness, rationale }: ReadinessGaugeProps) {
           <Suspense
             fallback={
               <div className="surface-well flex h-[184px] w-[184px] items-center justify-center rounded-full">
-                <span className="font-mono text-2xl font-semibold tabular-nums text-[#D6B87C]">
+                <span className="font-mono text-2xl font-semibold tabular-nums text-[#FF7135]">
                   {clamped}
                 </span>
               </div>
@@ -43,15 +43,15 @@ export function ReadinessGauge({ readiness, rationale }: ReadinessGaugeProps) {
 
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h3 className="font-display text-base font-semibold text-[#F4F1EA]">
+            <h3 className="font-display text-base font-semibold text-[#F7F5EE]">
               Project Readiness Index
             </h3>
-            <span className="text-xs font-medium text-[#D6B87C]">
+            <span className="text-xs font-medium text-[#FF7135]">
               {readiness.verdict}
             </span>
           </div>
 
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#8C93A0]">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
             <span className="font-mono tabular-nums">
               AI baseline: {readiness.baseScore}/100
             </span>
@@ -88,14 +88,14 @@ export function ReadinessGauge({ readiness, rationale }: ReadinessGaugeProps) {
             {metrics.map((m) => (
               <div key={m.label}>
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#9BA1AC]">{m.label}</span>
-                  <span className="font-mono font-medium tabular-nums text-[#E5E0D5]">
+                  <span className="text-[#9A9E96]">{m.label}</span>
+                  <span className="font-mono font-medium tabular-nums text-[#F7F5EE]">
                     {m.value}
                   </span>
                 </div>
                 <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#1C2028]">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#E3C88E] transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#FF7135] transition-all duration-500"
                     style={{ width: `${Math.max(0, Math.min(100, m.value))}%` }}
                   />
                 </div>

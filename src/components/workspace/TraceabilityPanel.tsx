@@ -175,10 +175,10 @@ export function TraceabilityPanel({
       <SpatialCard tiltIntensity="none" className="p-6">
         <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+            <h2 className="font-display text-lg font-semibold text-[#F7F5EE]">
               Requirement Traceability Matrix
             </h2>
-            <p className="mt-0.5 text-xs text-[#8C93A0]">
+            <p className="mt-0.5 text-xs text-[#9A9E96]">
               End-to-end audit trail from client quote through scope risks and
               deliverable acceptance criteria.
             </p>
@@ -192,7 +192,7 @@ export function TraceabilityPanel({
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search REQ-ID, title, or quote..."
-                className="surface-well w-56 rounded-lg py-1.5 pl-8 pr-3 text-xs text-[#F4F1EA] placeholder:text-[#636A77] focus:border-[#D6B87C] focus:outline-none"
+                className="surface-well w-56 rounded-lg py-1.5 pl-8 pr-3 text-xs text-[#F7F5EE] placeholder:text-[#9A9E96] focus:border-[#FF7135] focus:outline-none"
               />
             </div>
 
@@ -202,7 +202,7 @@ export function TraceabilityPanel({
                 setClassFilter(e.target.value as 'all' | RequirementClassification)
               }
               aria-label="Filter by classification"
-              className="surface-well rounded-lg px-2.5 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+              className="surface-well rounded-lg px-2.5 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
             >
               <option value="all">All Types</option>
               <option value="Explicit">Explicit</option>
@@ -214,7 +214,7 @@ export function TraceabilityPanel({
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value as 'all' | ReviewStatus)}
               aria-label="Filter by approval status"
-              className="surface-well rounded-lg px-2.5 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+              className="surface-well rounded-lg px-2.5 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="approved">Approved</option>
@@ -228,7 +228,7 @@ export function TraceabilityPanel({
         <div className="mt-4 hidden overflow-x-auto lg:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-white/[0.08] text-[11px] font-medium text-[#8C93A0]">
+              <tr className="border-b border-white/[0.08] text-[11px] font-medium text-[#9A9E96]">
                 <th className="py-3 pr-4">ID &amp; Status</th>
                 <th className="py-3 pr-4">Requirement</th>
                 <th className="py-3 pr-4">Source Evidence</th>
@@ -240,7 +240,7 @@ export function TraceabilityPanel({
             <tbody className="divide-y divide-white/[0.05]">
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-[#8C93A0]">
+                  <td colSpan={6} className="py-8 text-center text-[#9A9E96]">
                     No requirements match the current filter.
                   </td>
                 </tr>
@@ -248,7 +248,7 @@ export function TraceabilityPanel({
                 filtered.map((row) => (
                   <tr key={row.id} className="align-top hover:bg-white/[0.015]">
                     <td className="py-3.5 pr-4 whitespace-nowrap">
-                      <span className="font-mono font-semibold text-[#D6B87C]">
+                      <span className="font-mono font-semibold text-[#FF7135]">
                         {row.reqCode}
                       </span>
                       <div className="mt-1 flex flex-col gap-1 text-[10px]">
@@ -271,11 +271,11 @@ export function TraceabilityPanel({
                       <button
                         type="button"
                         onClick={() => onNavigateTab('requirements')}
-                        className="text-left font-medium text-[#F4F1EA] hover:text-[#D6B87C]"
+                        className="text-left font-medium text-[#F7F5EE] hover:text-[#FF7135]"
                       >
                         {row.title}
                       </button>
-                      <p className="mt-1 line-clamp-2 text-[11px] text-[#9BA1AC]">
+                      <p className="mt-1 line-clamp-2 text-[11px] text-[#9A9E96]">
                         {row.description}
                       </p>
                     </td>
@@ -300,7 +300,7 @@ export function TraceabilityPanel({
                           <button
                             type="button"
                             onClick={() => onInspectEvidence(row.sourceQuote!)}
-                            className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#D6B87C] hover:underline"
+                            className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#FF7135] hover:underline"
                           >
                             Inspect Source <ExternalLink className="h-2.5 w-2.5" />
                           </button>
@@ -320,7 +320,7 @@ export function TraceabilityPanel({
                               key={risk.id}
                               type="button"
                               onClick={() => onNavigateTab('overview')}
-                              className="block w-full rounded border border-white/10 bg-[#111520] px-2 py-1 text-left text-[11px] text-[#E5E0D5] hover:border-[#D6B87C]/40"
+                              className="block w-full rounded border border-white/10 bg-[#111520] px-2 py-1 text-left text-[11px] text-[#F7F5EE] hover:border-[#FF7135]/40"
                             >
                               <span className="text-[#E07A5F]">{risk.severity}: </span>
                               {risk.title}
@@ -340,13 +340,13 @@ export function TraceabilityPanel({
                               key={del.id}
                               type="button"
                               onClick={() => onNavigateTab('deliverables')}
-                              className="block w-full rounded border border-white/10 bg-[#0D1017] px-2.5 py-1.5 text-left hover:border-[#D6B87C]/40"
+                              className="block w-full rounded border border-white/10 bg-[#050605] px-2.5 py-1.5 text-left hover:border-[#FF7135]/40"
                             >
                               <div className="flex items-center justify-between gap-2 text-[11px] font-medium text-[#F1EEE7]">
                                 <span className="truncate">{del.title}</span>
-                                <ArrowRight className="h-3 w-3 shrink-0 text-[#D6B87C]" />
+                                <ArrowRight className="h-3 w-3 shrink-0 text-[#FF7135]" />
                               </div>
-                              <p className="mt-0.5 line-clamp-1 text-[10px] text-[#8C93A0]">
+                              <p className="mt-0.5 line-clamp-1 text-[10px] text-[#9A9E96]">
                                 AC: {del.criteria}
                               </p>
                             </button>
@@ -356,7 +356,7 @@ export function TraceabilityPanel({
                         <button
                           type="button"
                           onClick={() => onNavigateTab('deliverables')}
-                          className="text-[11px] text-[#7B8290] hover:text-[#D6B87C]"
+                          className="text-[11px] text-[#7B8290] hover:text-[#FF7135]"
                         >
                           Map in Deliverables →
                         </button>
@@ -371,9 +371,9 @@ export function TraceabilityPanel({
                               key={tc.id}
                               type="button"
                               onClick={() => onNavigateTab('test-cases')}
-                              className="block w-full rounded border border-white/10 bg-[#0D1017] px-2 py-1 text-left text-[10px] hover:border-[#D6B87C]/40"
+                              className="block w-full rounded border border-white/10 bg-[#050605] px-2 py-1 text-left text-[10px] hover:border-[#FF7135]/40"
                             >
-                              <span className="font-mono font-semibold text-[#D6B87C]">
+                              <span className="font-mono font-semibold text-[#FF7135]">
                                 {tc.code}
                               </span>{' '}
                               <span className="text-[#C9C5BC] line-clamp-1">{tc.title}</span>
@@ -384,7 +384,7 @@ export function TraceabilityPanel({
                         <button
                           type="button"
                           onClick={() => onNavigateTab('test-cases')}
-                          className="text-[11px] text-[#7B8290] hover:text-[#D6B87C]"
+                          className="text-[11px] text-[#7B8290] hover:text-[#FF7135]"
                         >
                           Generate tests →
                         </button>
@@ -402,25 +402,25 @@ export function TraceabilityPanel({
           {filtered.map((row) => (
             <div
               key={row.id}
-              className="rounded-xl border border-white/[0.07] bg-[#0D1017] p-4 text-xs"
+              className="rounded-xl border border-white/[0.07] bg-[#050605] p-4 text-xs"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="font-mono font-semibold text-[#D6B87C]">
+                <span className="font-mono font-semibold text-[#FF7135]">
                   {row.reqCode} · {row.classification}
                 </span>
-                <span className="capitalize text-[#9BA1AC]">{row.status}</span>
+                <span className="capitalize text-[#9A9E96]">{row.status}</span>
               </div>
-              <p className="mt-1 font-medium text-[#F4F1EA]">{row.title}</p>
+              <p className="mt-1 font-medium text-[#F7F5EE]">{row.title}</p>
               {row.sourceQuote && (
                 <button
                   type="button"
                   onClick={() => onInspectEvidence(row.sourceQuote!)}
-                  className="mt-1.5 block text-left italic text-[11px] text-[#9BA1AC] underline"
+                  className="mt-1.5 block text-left italic text-[11px] text-[#9A9E96] underline"
                 >
                   &ldquo;{row.sourceQuote}&rdquo;
                 </button>
               )}
-              <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-[#8C93A0]">
+              <div className="mt-2 flex flex-wrap gap-2 text-[11px] text-[#9A9E96]">
                 <span>Risks: {row.linkedRisks.length}</span>
                 <span>·</span>
                 <span>Deliverables: {row.linkedDeliverables.length}</span>

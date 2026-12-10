@@ -39,7 +39,7 @@ export function HeroProductPreview() {
       initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 18 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, delay: 0.14, ease: [0.16, 1, 0.3, 1] }}
-      className="surface-tactile relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#101217]"
+      className="surface-tactile relative overflow-hidden rounded-2xl border border-white/[0.09] bg-[#050605]"
     >
       {/* Top Window Chrome */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0C0E13] px-4 py-3 sm:px-5">
@@ -50,13 +50,13 @@ export function HeroProductPreview() {
             <span className="h-2.5 w-2.5 rounded-full bg-white/10" />
           </div>
           <div className="flex min-w-0 items-center gap-2 text-xs">
-            <span className="truncate font-medium text-[#F4F1EA]">
+            <span className="truncate font-medium text-[#F7F5EE]">
               {brief.projectTitle}
             </span>
             <span className="hidden text-[#5E6573] sm:inline" aria-hidden="true">
               ·
             </span>
-            <span className="hidden font-mono text-[11px] text-[#D6B87C] sm:inline whitespace-nowrap">
+            <span className="hidden font-mono text-[11px] text-[#FF7135] sm:inline whitespace-nowrap">
               Interactive Demonstration
             </span>
           </div>
@@ -76,8 +76,8 @@ export function HeroProductPreview() {
               onClick={() => setView(tab.id)}
               className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 ${
                 view === tab.id
-                  ? 'bg-[#1D212A] text-[#F4F1EA] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
-                  : 'text-[#8C93A0] hover:text-[#E5E0D5]'
+                  ? 'bg-[#1D212A] text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]'
+                  : 'text-[#9A9E96] hover:text-[#F7F5EE]'
               }`}
             >
               {tab.label}
@@ -100,24 +100,24 @@ export function HeroProductPreview() {
             >
               {/* Left: Readiness + Counts */}
               <div className="space-y-4 lg:col-span-7">
-                <div className="rounded-xl border border-white/[0.06] bg-[#14171D] p-4">
+                <div className="rounded-xl border border-white/[0.06] bg-[#050605] p-4">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-[11px] font-medium text-[#8C93A0]">
+                      <p className="text-[11px] font-medium text-[#9A9E96]">
                         Project Readiness Index
                       </p>
                       <div className="mt-1 flex items-baseline gap-2.5">
-                        <span className="font-mono text-3xl font-semibold tabular-nums text-[#D6B87C]">
+                        <span className="font-mono text-3xl font-semibold tabular-nums text-[#FF7135]">
                           {readiness.adjustedScore}
                         </span>
-                        <span className="text-xs text-[#8C93A0]">
+                        <span className="text-xs text-[#9A9E96]">
                           / 100 · {readiness.verdict}
                         </span>
                       </div>
                     </div>
-                    <div className="text-right font-mono text-[11px] tabular-nums text-[#9BA1AC]">
+                    <div className="text-right font-mono text-[11px] tabular-nums text-[#9A9E96]">
                       <div>{brief.confirmedRequirements.length} Confirmed</div>
-                      <div className="text-[#E0A96D]">
+                      <div className="text-[#FF963D]">
                         {brief.ambiguousRequirements.length} Ambiguous ·{' '}
                         {brief.missingRequirements.length} Missing
                       </div>
@@ -133,14 +133,14 @@ export function HeroProductPreview() {
                     ].map((m) => (
                       <div key={m.label}>
                         <div className="flex items-center justify-between text-[11px]">
-                          <span className="text-[#8C93A0]">{m.label}</span>
-                          <span className="font-mono tabular-nums text-[#E5E0D5]">
+                          <span className="text-[#9A9E96]">{m.label}</span>
+                          <span className="font-mono tabular-nums text-[#F7F5EE]">
                             {m.value}
                           </span>
                         </div>
                         <div className="surface-well mt-1 h-1.5 w-full overflow-hidden rounded-full">
                           <div
-                            className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#E3C88E]"
+                            className="h-full rounded-full bg-gradient-to-r from-[#B8985B] to-[#FF7135]"
                             style={{ width: `${m.value}%` }}
                           />
                         </div>
@@ -150,9 +150,9 @@ export function HeroProductPreview() {
                 </div>
 
                 {/* Highlighted Evidence Preview */}
-                <div className="rounded-xl border border-white/[0.06] bg-[#14171D] p-4">
-                  <div className="flex items-center justify-between text-[11px] text-[#8C93A0]">
-                    <span className="font-medium text-[#E5E0D5]">
+                <div className="rounded-xl border border-white/[0.06] bg-[#050605] p-4">
+                  <div className="flex items-center justify-between text-[11px] text-[#9A9E96]">
+                    <span className="font-medium text-[#F7F5EE]">
                       Extracted Specification Snapshot
                     </span>
                     <span>Verified in source email</span>
@@ -161,21 +161,21 @@ export function HeroProductPreview() {
                     <div className="flex items-start gap-2.5 rounded-lg border border-white/[0.05] bg-[#0E1015] p-2.5">
                       <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#F4F1EA]">
+                        <p className="text-xs font-medium text-[#F7F5EE]">
                           {brief.confirmedRequirements[0].title}
                         </p>
-                        <p className="mt-0.5 truncate text-[11px] italic text-[#8C93A0]">
+                        <p className="mt-0.5 truncate text-[11px] italic text-[#9A9E96]">
                           &ldquo;{brief.confirmedRequirements[0].evidenceQuote}&rdquo;
                         </p>
                       </div>
                     </div>
                     <div className="flex items-start gap-2.5 rounded-lg border border-white/[0.05] bg-[#0E1015] p-2.5">
-                      <FileWarning className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#D6B87C]" />
+                      <FileWarning className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#FF7135]" />
                       <div className="min-w-0">
-                        <p className="text-xs font-medium text-[#F4F1EA]">
+                        <p className="text-xs font-medium text-[#F7F5EE]">
                           {brief.ambiguousRequirements[0].title}
                         </p>
-                        <p className="mt-0.5 truncate text-[11px] text-[#9BA1AC]">
+                        <p className="mt-0.5 truncate text-[11px] text-[#9A9E96]">
                           Suggested SLA: {brief.ambiguousRequirements[0].suggestedInterpretation}
                         </p>
                       </div>
@@ -185,13 +185,13 @@ export function HeroProductPreview() {
               </div>
 
               {/* Right: Miniature Scope Risk Radar + Drivers */}
-              <div className="flex flex-col justify-between rounded-xl border border-white/[0.06] bg-[#14171D] p-4 lg:col-span-5">
+              <div className="flex flex-col justify-between rounded-xl border border-white/[0.06] bg-[#050605] p-4 lg:col-span-5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-medium text-[#F4F1EA]">
+                    <p className="text-xs font-medium text-[#F7F5EE]">
                       Scope Risk Radar
                     </p>
-                    <p className="text-[11px] text-[#8C93A0]">
+                    <p className="text-[11px] text-[#9A9E96]">
                       Click node to inspect axis
                     </p>
                   </div>
@@ -239,7 +239,7 @@ export function HeroProductPreview() {
                     <polygon
                       points={polyPoints}
                       fill="rgba(214, 184, 124, 0.16)"
-                      stroke="#D6B87C"
+                      stroke="#FF7135"
                       strokeWidth="1.75"
                     />
                     {dims.map((dim, i) => {
@@ -253,10 +253,10 @@ export function HeroProductPreview() {
                           r={isActive ? 4.8 : 3.4}
                           fill={
                             isActive
-                              ? '#F4F1EA'
+                              ? '#F7F5EE'
                               : dim.score >= 75
                                 ? '#E07A5F'
-                                : '#D6B87C'
+                                : '#FF7135'
                           }
                           className="cursor-pointer transition-all"
                           onClick={() => setSelectedAxis(i)}
@@ -268,14 +268,14 @@ export function HeroProductPreview() {
 
                 <div className="border-t border-white/[0.06] pt-3">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="font-medium text-[#F4F1EA]">
+                    <span className="font-medium text-[#F7F5EE]">
                       {activeAxis.axis}
                     </span>
-                    <span className="font-mono text-[11px] tabular-nums text-[#D6B87C]">
+                    <span className="font-mono text-[11px] tabular-nums text-[#FF7135]">
                       {activeAxis.score}/100
                     </span>
                   </div>
-                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#9BA1AC]">
+                  <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-[#9A9E96]">
                     {activeAxis.summary}
                   </p>
                 </div>
@@ -295,9 +295,9 @@ export function HeroProductPreview() {
               {brief.confirmedRequirements.map((req) => (
                 <div
                   key={req.id}
-                  className="rounded-xl border border-white/[0.06] bg-[#14171D] p-3.5"
+                  className="rounded-xl border border-white/[0.06] bg-[#050605] p-3.5"
                 >
-                  <div className="flex items-center justify-between text-[11px] text-[#8C93A0]">
+                  <div className="flex items-center justify-between text-[11px] text-[#9A9E96]">
                     <span>
                       {req.priority} · {req.category}
                     </span>
@@ -305,16 +305,16 @@ export function HeroProductPreview() {
                       className={
                         req.status === 'approved'
                           ? 'text-emerald-400'
-                          : 'text-[#D6B87C]'
+                          : 'text-[#FF7135]'
                       }
                     >
                       {req.status === 'approved' ? 'Approved' : 'Pending Review'}
                     </span>
                   </div>
-                  <p className="mt-1.5 text-xs font-semibold text-[#F4F1EA]">
+                  <p className="mt-1.5 text-xs font-semibold text-[#F7F5EE]">
                     {req.title}
                   </p>
-                  <p className="mt-1 text-[11px] italic text-[#9BA1AC]">
+                  <p className="mt-1 text-[11px] italic text-[#9A9E96]">
                     Evidence: &ldquo;{req.evidenceQuote}&rdquo;
                   </p>
                 </div>
@@ -334,18 +334,18 @@ export function HeroProductPreview() {
               {brief.ambiguousRequirements.map((amb) => (
                 <div
                   key={amb.id}
-                  className="rounded-xl border border-white/[0.06] bg-[#14171D] p-4"
+                  className="rounded-xl border border-white/[0.06] bg-[#050605] p-4"
                 >
-                  <p className="text-[11px] font-medium text-[#E0A96D]">
+                  <p className="text-[11px] font-medium text-[#FF963D]">
                     Ambiguity Flagged
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#F4F1EA]">
+                  <p className="mt-1 text-xs font-semibold text-[#F7F5EE]">
                     {amb.title}
                   </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#9BA1AC]">
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#9A9E96]">
                     {amb.ambiguityReason}
                   </p>
-                  <p className="mt-2 text-[11px] text-[#D6B87C]">
+                  <p className="mt-2 text-[11px] text-[#FF7135]">
                     Baseline: {amb.suggestedInterpretation}
                   </p>
                 </div>
@@ -353,15 +353,15 @@ export function HeroProductPreview() {
               {brief.missingRequirements.slice(0, 2).map((miss) => (
                 <div
                   key={miss.id}
-                  className="rounded-xl border border-white/[0.06] bg-[#14171D] p-4"
+                  className="rounded-xl border border-white/[0.06] bg-[#050605] p-4"
                 >
                   <p className="text-[11px] font-medium text-[#E07A5F]">
                     Missing Specification · {miss.impact} Impact
                   </p>
-                  <p className="mt-1 text-xs font-semibold text-[#F4F1EA]">
+                  <p className="mt-1 text-xs font-semibold text-[#F7F5EE]">
                     {miss.title}
                   </p>
-                  <p className="mt-1 text-[11px] leading-relaxed text-[#9BA1AC]">
+                  <p className="mt-1 text-[11px] leading-relaxed text-[#9A9E96]">
                     {miss.description}
                   </p>
                 </div>
