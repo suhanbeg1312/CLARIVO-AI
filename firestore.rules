@@ -1,0 +1,192 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.uid == userId
+        && request.auth.token.email_verified == true;
+    }
+
+    function isValidScore(val) {
+      return val is number && val >= 0 && val <= 100;
+    }
+
+    function isValidBreakdown(breakdown) {
+      return breakdown is map
+        && breakdown.keys().hasAll(['clarity', 'completeness', 'feasibility', 'alignment'])
+        && breakdown.keys().hasOnly(['clarity', 'completeness', 'feasibility', 'alignment'])
+        && isValidScore(breakdown.clarity)
+        && isValidScore(breakdown.completeness)
+        && isValidScore(breakdown.feasibility)
+        && isValidScore(breakdown.alignment);
+    }
+
+    function isValidBriefMap(brief) {
+      return brief is map
+        && brief.keys().hasAll([
+          'projectTitle',
+          'clientName',
+          'executiveSummary',
+          'projectObjectives',
+          'targetUsers',
+          'inScope',
+          'outOfScope',
+          'readinessIndex',
+          'readinessVerdict',
+          'readinessRationale',
+          'readinessBreakdown',
+          'confirmedRequirements',
+          'ambiguousRequirements',
+          'missingRequirements',
+          'prioritisedQuestions',
+          'functionalDeliverables',
+          'riskRadar',
+          'scopeRisks'
+        ])
+        && brief.keys().hasOnly([
+          'projectTitle',
+          'clientName',
+          'executiveSummary',
+          'projectObjectives',
+          'targetUsers',
+          'inScope',
+          'outOfScope',
+          'readinessIndex',
+          'readinessVerdict',
+          'readinessRationale',
+          'readinessBreakdown',
+          'confirmedRequirements',
+          'ambiguousRequirements',
+          'missingRequirements',
+          'prioritisedQuestions',
+          'functionalDeliverables',
+          'riskRadar',
+          'scopeRisks',
+          'conflicts',
+          'changeProposals',
+          'dependencies',
+          'testCases',
+          'documents',
+          'suggestions'
+        ])
+        && brief.projectTitle is string && brief.projectTitle.size() >= 1 && brief.projectTitle.size() <= 200
+        && brief.clientName is string && brief.clientName.size() >= 1 && brief.clientName.size() <= 200
+        && brief.executiveSummary is string && brief.executiveSummary.size() >= 1 && brief.executiveSummary.size() <= 8000
+        && brief.projectObjectives is list && brief.projectObjectives.size() <= 50
+        && (brief.projectObjectives.size() == 0 || brief.projectObjectives[0] is string)
+        && brief.targetUsers is list && brief.targetUsers.size() >= 1 && brief.targetUsers.size() <= 50
+        && brief.targetUsers[0] is string
+        && brief.inScope is list && brief.inScope.size() >= 1 && brief.inScope.size() <= 80
+        && brief.inScope[0] is string
+        && brief.outOfScope is list && brief.outOfScope.size() <= 80
+        && (brief.outOfScope.size() == 0 || brief.outOfScope[0] is string)
+        && isValidScore(brief.readinessIndex)
+        && brief.readinessVerdict is string && brief.readinessVerdict.size() >= 1 && brief.readinessVerdict.size() <= 120
+        && brief.readinessRationale is string && brief.readinessRationale.size() >= 1 && brief.readinessRationale.size() <= 3000
+        && isValidBreakdown(brief.readinessBreakdown)
+        && brief.confirmedRequirements is list && brief.confirmedRequirements.size() <= 100
+        && brief.ambiguousRequirements is list && brief.ambiguousRequirements.size() <= 100
+        && brief.missingRequirements is list && brief.missingRequirements.size() <= 100
+        && brief.prioritisedQuestions is list && brief.prioritisedQuestions.size() <= 100
+        && brief.functionalDeliverables is list && brief.functionalDeliverables.size() >= 1 && brief.functionalDeliverables.size() <= 100
+        && brief.riskRadar is list && brief.riskRadar.size() >= 4 && brief.riskRadar.size() <= 8
+        && brief.scopeRisks is list && brief.scopeRisks.size() <= 100
+        && (!('conflicts' in brief) || (brief.conflicts is list && brief.conflicts.size() <= 50))
+        && (!('changeProposals' in brief) || (brief.changeProposals is list && brief.changeProposals.size() <= 50))
+        && (!('dependencies' in brief) || (brief.dependencies is list && brief.dependencies.size() <= 100))
+        && (!('testCases' in brief) || (brief.testCases is list && brief.testCases.size() <= 120))
+        && (!('documents' in brief) || (brief.documents is list && brief.documents.size() <= 20))
+        && (!('suggestions' in brief) || (brief.suggestions is list && brief.suggestions.size() <= 30));
+    }
+
+    function isValidUserProject(data, userId, projectId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'projectTitle',
+          'clientName',
+          'rawInput',
+          'readinessIndex',
+          'createdAt',
+          'updatedAt',
+          'brief'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'projectTitle',
+          'clientName',
+          'rawInput',
+          'readinessIndex',
+          'createdAt',
+          'updatedAt',
+          'brief'
+        ])
+        && isValidId(data.id)
+        && data.id == projectId
+        && isValidId(data.ownerId)
+        && data.ownerId == userId
+        && data.ownerId == request.auth.uid
+        && data.projectTitle is string && data.projectTitle.size() >= 1 && data.projectTitle.size() <= 200
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 200
+        && data.rawInput is string && data.rawInput.size() >= 20 && data.rawInput.size() <= 50000
+        && isValidScore(data.readinessIndex)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && isValidBriefMap(data.brief);
+    }
+
+    match /users/{userId}/projects/{projectId} {
+      allow get: if isValidId(userId) && isValidId(projectId) && isVerifiedOwner(userId);
+      allow list: if isValidId(userId) && isVerifiedOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isValidId(userId)
+        && isValidId(projectId)
+        && isVerifiedOwner(userId)
+        && isValidUserProject(incoming(), userId, projectId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isValidId(projectId)
+        && isVerifiedOwner(userId)
+        && isValidUserProject(incoming(), userId, projectId)
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'projectTitle',
+          'clientName',
+          'rawInput',
+          'readinessIndex',
+          'updatedAt',
+          'brief'
+        ]);
+
+      allow delete: if isValidId(userId) && isValidId(projectId) && isVerifiedOwner(userId);
+    }
+  }
+}

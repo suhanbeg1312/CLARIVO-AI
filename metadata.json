@@ -1,0 +1,6 @@
+{
+  "name": "CLARIVO",
+  "description": "Turn ambiguity into clarity. AI-powered software requirement intelligence platform that converts vague client project requests into structured, evidence-backed, editable project briefs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

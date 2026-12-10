@@ -1,0 +1,2705 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  Check,
+  CheckSquare,
+  Copy,
+  Download,
+  FileText,
+  Loader2,
+  MessageSquarePlus,
+  Pencil,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { exportBriefToPdf, formatBriefAsMarkdown } from '../lib/exportBrief.ts';
+import { computeLiveReadiness } from '../lib/readiness.ts';
+import type {
+  AmbiguousRequirement,
+  AnalysisBrief,
+  BriefConflict,
+  ClarivoProject,
+  ClientQuestion,
+  ConfirmedRequirement,
+  DeliverablePhase,
+  FunctionalDeliverable,
+  ImpactLevel,
+  MissingRequirement,
+  PriorityLevel,
+  QuestionPriority,
+  ReviewStatus,
+  ScopeChangeProposal,
+  ScopeRiskItem,
+} from '../types/clarivo.ts';
+import { ReadinessGauge } from './ReadinessGauge.tsx';
+import { ScopeRiskRadar } from './ScopeRiskRadar.tsx';
+import { SpatialCard } from './SpatialCard.tsx';
+import { ChangeImpactPanel } from './workspace/ChangeImpactPanel.tsx';
+import { ClientPortalModal } from './workspace/ClientPortalModal.tsx';
+import { ConflictsPanel } from './workspace/ConflictsPanel.tsx';
+import { DependenciesPanel } from './workspace/DependenciesPanel.tsx';
+import { EvidenceBadges } from './workspace/EvidenceBadges.tsx';
+import { ScenarioSimulator } from './workspace/ScenarioSimulator.tsx';
+import { SmartSuggestionsPanel } from './workspace/SmartSuggestionsPanel.tsx';
+import { TestCasesPanel } from './workspace/TestCasesPanel.tsx';
+import { TraceabilityPanel } from './workspace/TraceabilityPanel.tsx';
+
+interface BriefWorkspaceProps {
+  project: ClarivoProject;
+  initialTab?: WorkspaceTab;
+  onUpdateBrief: (updater: (prev: AnalysisBrief) => AnalysisBrief) => void;
+  onBackToDashboard: () => void;
+  onReanalyzeSource: (project: ClarivoProject) => void;
+  syncStatusLabel?: string;
+}
+
+export type WorkspaceTab =
+  | 'overview'
+  | 'requirements'
+  | 'conflicts'
+  | 'questions'
+  | 'traceability'
+  | 'change-impact'
+  | 'dependencies'
+  | 'test-cases'
+  | 'deliverables';
+type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
+
+function renderHighlightedSource(rawInput: string, highlightQuote: string | null) {
+  const quote = highlightQuote?.trim() ?? '';
+  if (quote.length < 4) {
+    return rawInput;
+  }
+
+  let matchStart = rawInput.toLowerCase().indexOf(quote.toLowerCase());
+  let matchLen = quote.length;
+
+  if (matchStart < 0) {
+    const tokens = quote
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .split(/\s+/)
+      .filter(Boolean);
+    if (tokens.length >= 2) {
+      try {
+        const flexibleRegex = new RegExp(tokens.join('\\s+'), 'i');
+        const found = flexibleRegex.exec(rawInput);
+        if (found) {
+          matchStart = found.index;
+          matchLen = found[0].length;
+        }
+      } catch {
+        // Ignore regex construction failures on unusual quote text
+      }
+    }
+  }
+
+  if (matchStart < 0) {
+    return rawInput;
+  }
+
+  const before = rawInput.slice(0, matchStart);
+  const match = rawInput.slice(matchStart, matchStart + matchLen);
+  const after = rawInput.slice(matchStart + matchLen);
+  return (
+    <>
+      {before}
+      <mark className="rounded bg-[#D6B87C]/30 px-1 py-0.5 text-[#F4F1EA]">
+        {match}
+      </mark>
+      {after}
+    </>
+  );
+}
+
+export function BriefWorkspace({
+  project,
+  initialTab = 'overview',
+  onUpdateBrief,
+  onBackToDashboard,
+  onReanalyzeSource,
+  syncStatusLabel = 'Auto-saved locally',
+}: BriefWorkspaceProps) {
+  const { brief } = project;
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>(initialTab);
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
+  const [copied, setCopied] = useState(false);
+  const [showPortalModal, setShowPortalModal] = useState(false);
+  const [showSourceDrawer, setShowSourceDrawer] = useState(false);
+  const [highlightedQuote, setHighlightedQuote] = useState<string | null>(null);
+  const [reevaluatingQId, setReevaluatingQId] = useState<string | null>(null);
+  const [questionImpactNote, setQuestionImpactNote] = useState<Record<string, string>>({});
+  const sourceDrawerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab, project.id]);
+
+  // Header & Summary inline editing state
+  const [editingHeader, setEditingHeader] = useState(false);
+  const [draftProjectTitle, setDraftProjectTitle] = useState(brief.projectTitle);
+  const [draftClientName, setDraftClientName] = useState(brief.clientName);
+
+  const [editingSummary, setEditingSummary] = useState(false);
+  const [draftSummary, setDraftSummary] = useState(brief.executiveSummary);
+  const [draftObjectives, setDraftObjectives] = useState(
+    brief.projectObjectives.join('\n')
+  );
+  const [draftTargetUsers, setDraftTargetUsers] = useState(
+    brief.targetUsers.join(', ')
+  );
+  const [draftInScope, setDraftInScope] = useState(brief.inScope.join('\n'));
+  const [draftOutScope, setDraftOutScope] = useState(brief.outOfScope.join('\n'));
+
+  // Inline item edit states
+  const [editingItemKey, setEditingItemKey] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editBody, setEditBody] = useState('');
+  const [editSecondary, setEditSecondary] = useState('');
+  const [editCategory, setEditCategory] = useState('');
+  const [editEvidence, setEditEvidence] = useState('');
+  const [editPriority, setEditPriority] = useState<string>('');
+
+  // Quick inline client response editor per question
+  const [answeringQuestionId, setAnsweringQuestionId] = useState<string | null>(null);
+  const [draftAnswerNote, setDraftAnswerNote] = useState('');
+
+  // Add item forms
+  const [showAddReq, setShowAddReq] = useState(false);
+  const [newReqTitle, setNewReqTitle] = useState('');
+  const [newReqDesc, setNewReqDesc] = useState('');
+  const [newReqCategory, setNewReqCategory] = useState('Functional');
+  const [newReqPriority, setNewReqPriority] = useState<PriorityLevel>('Must-Have');
+
+  const [showAddMissing, setShowAddMissing] = useState(false);
+  const [newMissTitle, setNewMissTitle] = useState('');
+  const [newMissDesc, setNewMissDesc] = useState('');
+  const [newMissRationale, setNewMissRationale] = useState('');
+  const [newMissCategory, setNewMissCategory] = useState('Technical & Security');
+  const [newMissImpact, setNewMissImpact] = useState<ImpactLevel>('High');
+
+  const [showAddQuestion, setShowAddQuestion] = useState(false);
+  const [newQText, setNewQText] = useState('');
+  const [newQPriority, setNewQPriority] = useState<QuestionPriority>('P1');
+  const [newQStakeholder, setNewQStakeholder] = useState('Product Owner');
+  const [newQContext, setNewQContext] = useState('');
+
+  const [showAddDeliverable, setShowAddDeliverable] = useState(false);
+  const [newDelTitle, setNewDelTitle] = useState('');
+  const [newDelDesc, setNewDelDesc] = useState('');
+  const [newDelCriteria, setNewDelCriteria] = useState('');
+  const [newDelPhase, setNewDelPhase] = useState<DeliverablePhase>('Phase 2: Core Build');
+
+  const liveReadiness = useMemo(() => computeLiveReadiness(brief), [brief]);
+
+  const deliverablesStats = useMemo(() => {
+    const total = brief.functionalDeliverables.length;
+    const completed = brief.functionalDeliverables.filter((d) => d.completed).length;
+    const pct = total > 0 ? Math.round((completed / total) * 100) : 0;
+    return { total, completed, pct };
+  }, [brief.functionalDeliverables]);
+
+  const requirementCounts = useMemo(() => {
+    const confirmed = brief.confirmedRequirements.filter(
+      (r) => r.status !== 'rejected'
+    ).length;
+    const ambiguous = brief.ambiguousRequirements.filter(
+      (r) => r.status !== 'rejected'
+    ).length;
+    const missing = brief.missingRequirements.filter(
+      (r) => r.status !== 'rejected'
+    ).length;
+    return { confirmed, ambiguous, missing };
+  }, [brief]);
+
+  const inspectEvidenceQuote = (quote: string) => {
+    setHighlightedQuote(quote);
+    setShowSourceDrawer(true);
+    window.setTimeout(() => {
+      sourceDrawerRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+      });
+    }, 60);
+  };
+
+  const handleCopyBrief = async () => {
+    const markdown = formatBriefAsMarkdown(project);
+    try {
+      await navigator.clipboard.writeText(markdown);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    } catch {
+      const textarea = document.createElement('textarea');
+      textarea.value = markdown;
+      document.body.appendChild(textarea);
+      textarea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textarea);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2200);
+    }
+  };
+
+  const handleSaveHeader = () => {
+    if (!draftProjectTitle.trim()) return;
+    onUpdateBrief((prev) => ({
+      ...prev,
+      projectTitle: draftProjectTitle.trim(),
+      clientName: draftClientName.trim() || prev.clientName,
+    }));
+    setEditingHeader(false);
+  };
+
+  const handleSaveSummary = () => {
+    if (!draftSummary.trim()) return;
+    const objectivesList = draftObjectives
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const targetUsersList = draftTargetUsers
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const inScopeList = draftInScope
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const outScopeList = draftOutScope
+      .split('\n')
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    onUpdateBrief((prev) => ({
+      ...prev,
+      executiveSummary: draftSummary.trim(),
+      projectObjectives: objectivesList,
+      targetUsers: targetUsersList.length > 0 ? targetUsersList : prev.targetUsers,
+      inScope: inScopeList.length > 0 ? inScopeList : prev.inScope,
+      outOfScope: outScopeList,
+    }));
+    setEditingSummary(false);
+  };
+
+  const filterByStatus = <T extends { status: ReviewStatus }>(items: T[]): T[] => {
+    if (statusFilter === 'all') return items;
+    return items.filter((item) => item.status === statusFilter);
+  };
+
+  const handleApproveAllConfirmed = () => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      confirmedRequirements: prev.confirmedRequirements.map((r) =>
+        r.status === 'pending' ? { ...r, status: 'approved' } : r
+      ),
+    }));
+  };
+
+  const updateConfirmed = (id: string, patch: Partial<ConfirmedRequirement>) => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      confirmedRequirements: prev.confirmedRequirements.map((r) =>
+        r.id === id ? { ...r, ...patch } : r
+      ),
+    }));
+  };
+
+  const updateAmbiguous = (id: string, patch: Partial<AmbiguousRequirement>) => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      ambiguousRequirements: prev.ambiguousRequirements.map((r) =>
+        r.id === id ? { ...r, ...patch } : r
+      ),
+    }));
+  };
+
+  const updateMissing = (id: string, patch: Partial<MissingRequirement>) => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      missingRequirements: prev.missingRequirements.map((r) =>
+        r.id === id ? { ...r, ...patch } : r
+      ),
+    }));
+  };
+
+  const updateQuestion = (id: string, patch: Partial<ClientQuestion>) => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      prioritisedQuestions: prev.prioritisedQuestions.map((q) =>
+        q.id === id ? { ...q, ...patch } : q
+      ),
+    }));
+  };
+
+  const updateDeliverable = (id: string, patch: Partial<FunctionalDeliverable>) => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      functionalDeliverables: prev.functionalDeliverables.map((d) =>
+        d.id === id ? { ...d, ...patch } : d
+      ),
+    }));
+  };
+
+  const deleteDeliverable = (id: string) => {
+    onUpdateBrief((prev) => ({
+      ...prev,
+      functionalDeliverables: prev.functionalDeliverables.filter((d) => d.id !== id),
+    }));
+  };
+
+  const handleAddConfirmedReq = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newReqTitle.trim() || !newReqDesc.trim()) return;
+    const item: ConfirmedRequirement = {
+      id: `req-custom-${Date.now()}`,
+      title: newReqTitle.trim(),
+      description: newReqDesc.trim(),
+      category: newReqCategory.trim() || 'Functional',
+      priority: newReqPriority,
+      evidenceQuote: 'Added manually during brief refinement.',
+      evidenceVerified: false,
+      status: 'approved',
+    };
+    onUpdateBrief((prev) => ({
+      ...prev,
+      confirmedRequirements: [item, ...prev.confirmedRequirements],
+    }));
+    setNewReqTitle('');
+    setNewReqDesc('');
+    setShowAddReq(false);
+  };
+
+  const handleAddMissingReq = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newMissTitle.trim() || !newMissDesc.trim()) return;
+    const item: MissingRequirement = {
+      id: `miss-custom-${Date.now()}`,
+      title: newMissTitle.trim(),
+      description: newMissDesc.trim(),
+      rationale:
+        newMissRationale.trim() ||
+        'Identified during engineering architecture review.',
+      impact: newMissImpact,
+      category: newMissCategory.trim() || 'Technical & Security',
+      status: 'approved',
+    };
+    onUpdateBrief((prev) => ({
+      ...prev,
+      missingRequirements: [item, ...prev.missingRequirements],
+    }));
+    setNewMissTitle('');
+    setNewMissDesc('');
+    setNewMissRationale('');
+    setShowAddMissing(false);
+  };
+
+  const handleAddQuestion = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newQText.trim()) return;
+    const item: ClientQuestion = {
+      id: `q-custom-${Date.now()}`,
+      question: newQText.trim(),
+      priority: newQPriority,
+      targetStakeholder: newQStakeholder.trim() || 'Product Owner',
+      context: newQContext.trim() || 'Clarification added by technical lead.',
+      status: 'approved',
+    };
+    onUpdateBrief((prev) => ({
+      ...prev,
+      prioritisedQuestions: [item, ...prev.prioritisedQuestions],
+    }));
+    setNewQText('');
+    setNewQContext('');
+    setShowAddQuestion(false);
+  };
+
+  const handleAddDeliverable = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newDelTitle.trim() || !newDelDesc.trim()) return;
+    const item: FunctionalDeliverable = {
+      id: `del-custom-${Date.now()}`,
+      title: newDelTitle.trim(),
+      description: newDelDesc.trim(),
+      acceptanceCriteria:
+        newDelCriteria.trim() || 'Verified in staging against functional requirements.',
+      phase: newDelPhase,
+      completed: false,
+    };
+    onUpdateBrief((prev) => ({
+      ...prev,
+      functionalDeliverables: [...prev.functionalDeliverables, item],
+    }));
+    setNewDelTitle('');
+    setNewDelDesc('');
+    setNewDelCriteria('');
+    setShowAddDeliverable(false);
+  };
+
+  const renderStatusText = (status: ReviewStatus) => {
+    if (status === 'approved') return <span className="text-emerald-400">Approved</span>;
+    if (status === 'rejected') return <span className="text-[#7B8290]">Rejected</span>;
+    return <span className="text-[#D6B87C]">Pending Review</span>;
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Workspace Header & Actions */}
+      <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0 flex-1">
+          <button
+            type="button"
+            onClick={onBackToDashboard}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#9BA1AC] transition-colors hover:text-[#F4F1EA]"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            All Projects
+          </button>
+
+          {editingHeader ? (
+            <div className="mt-3 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+              <input
+                type="text"
+                value={draftProjectTitle}
+                onChange={(e) => setDraftProjectTitle(e.target.value)}
+                className="surface-well flex-1 rounded-lg border-[#D6B87C]/50 px-3 py-1.5 font-display text-xl font-semibold text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                placeholder="Project Title"
+              />
+              <input
+                type="text"
+                value={draftClientName}
+                onChange={(e) => setDraftClientName(e.target.value)}
+                className="surface-well sm:w-52 rounded-lg px-3 py-1.5 text-sm text-[#D6B87C] focus:border-[#D6B87C] focus:outline-none"
+                placeholder="Client Name"
+              />
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSaveHeader}
+                  className="rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:scale-[0.98]"
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftProjectTitle(brief.projectTitle);
+                    setDraftClientName(brief.clientName);
+                    setEditingHeader(false);
+                  }}
+                  className="rounded-lg px-2.5 py-1.5 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-[#8C93A0]">
+                <span className="font-medium text-[#D6B87C]">{brief.clientName}</span>
+                <span aria-hidden="true">·</span>
+                <span className="font-mono tabular-nums">
+                  Updated{' '}
+                  {new Date(project.updatedAt).toLocaleString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit',
+                  })}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span>{syncStatusLabel}</span>
+              </div>
+              <div className="mt-1 flex items-center gap-2.5">
+                <h1 className="font-display text-2xl font-semibold tracking-tight text-[#F4F1EA] sm:text-3xl">
+                  {brief.projectTitle}
+                </h1>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDraftProjectTitle(brief.projectTitle);
+                    setDraftClientName(brief.clientName);
+                    setEditingHeader(true);
+                  }}
+                  title="Edit project title and client"
+                  className="rounded-md p-1.5 text-[#7B8290] transition-colors hover:bg-[#181B20] hover:text-[#F4F1EA]"
+                >
+                  <Pencil className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setShowSourceDrawer((prev) => !prev);
+              if (showSourceDrawer) setHighlightedQuote(null);
+            }}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F4F1EA] active:scale-[0.98] whitespace-nowrap shrink-0"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            {showSourceDrawer ? 'Hide Source Email' : 'View Source Email'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onReanalyzeSource(project)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F4F1EA] active:scale-[0.98] whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            Re-analyze
+          </button>
+
+          <button
+            type="button"
+            onClick={handleCopyBrief}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3.5 py-2 text-xs font-medium text-[#F4F1EA] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap shrink-0"
+          >
+            {copied ? (
+              <>
+                <Check className="h-3.5 w-3.5 text-emerald-400" />
+                Copied Brief
+              </>
+            ) : (
+              <>
+                <Copy className="h-3.5 w-3.5" />
+                Copy Brief
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setShowPortalModal(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6B87C]/35 bg-[#121620] px-3 py-2 text-xs font-medium text-[#D6B87C] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C] hover:bg-[#171C28] active:scale-[0.98] whitespace-nowrap shrink-0"
+          >
+            <Share2 className="h-3.5 w-3.5" />
+            Client Portal
+          </button>
+
+          <button
+            type="button"
+            onClick={() => exportBriefToPdf(project)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-4 py-2 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_8px_20px_-6px_rgba(214,184,124,0.45)] transition-all hover:brightness-105 active:scale-[0.985] whitespace-nowrap shrink-0"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Download PDF
+          </button>
+        </div>
+      </div>
+
+      {/* Collapsible Original Client Email Drawer */}
+      {showSourceDrawer && (
+        <div
+          ref={sourceDrawerRef}
+          className="surface-tactile rounded-xl p-5"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] pb-3">
+            <div>
+              <h2 className="font-display text-sm font-semibold text-[#F4F1EA]">
+                Original Client Input (Evidence Source)
+              </h2>
+              {highlightedQuote && (
+                <p className="mt-0.5 text-xs text-[#D6B87C]">
+                  Highlighting matched quote from brief
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-3">
+              {highlightedQuote && (
+                <button
+                  type="button"
+                  onClick={() => setHighlightedQuote(null)}
+                  className="text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                >
+                  Clear highlight
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSourceDrawer(false);
+                  setHighlightedQuote(null);
+                }}
+                className="text-xs text-[#8C93A0] hover:text-[#F4F1EA]"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+          <pre className="surface-well mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg p-3.5 font-sans text-xs leading-relaxed text-[#B6BCC8]">
+            {renderHighlightedSource(project.rawInput, highlightedQuote)}
+          </pre>
+        </div>
+      )}
+
+      {/* Navigation Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.06] pb-3.5">
+        <nav
+          aria-label="Brief sections"
+          className="surface-well flex flex-wrap items-center gap-1 rounded-xl p-1"
+        >
+          <button
+            type="button"
+            onClick={() => setActiveTab('overview')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'overview'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Overview &amp; Risk Radar
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('requirements')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'requirements'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Requirements (
+            {requirementCounts.confirmed +
+              requirementCounts.ambiguous +
+              requirementCounts.missing}
+            )
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('conflicts')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'conflicts'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Conflicts ({(brief.conflicts || []).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('questions')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'questions'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Client Questions (
+            {brief.prioritisedQuestions.filter((q) => q.status !== 'rejected').length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('change-impact')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'change-impact'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Change Impact ({(brief.changeProposals || []).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('traceability')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'traceability'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Traceability
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('dependencies')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'dependencies'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Dependencies ({(brief.dependencies || []).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('test-cases')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'test-cases'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Test Cases ({(brief.testCases || []).length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('deliverables')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'deliverables'
+                ? 'bg-gradient-to-b from-[#E2C68D] to-[#C8A665] text-[#090A0D] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9BA1AC] hover:text-[#F4F1EA]'
+            }`}
+          >
+            Deliverables ({deliverablesStats.completed}/{deliverablesStats.total})
+          </button>
+        </nav>
+
+        {(activeTab === 'requirements' || activeTab === 'questions') && (
+          <div className="surface-well flex items-center gap-1 rounded-xl p-1">
+            {(['all', 'pending', 'approved', 'rejected'] as StatusFilter[]).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setStatusFilter(f)}
+                className={`rounded-lg px-2.5 py-1 text-xs capitalize transition-colors whitespace-nowrap shrink-0 ${
+                  statusFilter === f
+                    ? 'border border-white/10 bg-[#1B1F27] text-[#F4F1EA] font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]'
+                    : 'text-[#8C93A0] hover:text-[#F4F1EA]'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* TAB 1: OVERVIEW & RISK RADAR */}
+      {activeTab === 'overview' && (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-stretch">
+            <div className="lg:col-span-6">
+              <ReadinessGauge
+                readiness={liveReadiness}
+                rationale={brief.readinessRationale}
+              />
+            </div>
+
+            <div className="lg:col-span-6">
+              <SpatialCard
+                tiltIntensity={editingSummary ? 'none' : 'subtle'}
+                className="h-full p-6"
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <h3 className="font-display text-base font-semibold text-[#F4F1EA]">
+                    Executive Brief, Objectives &amp; Scope
+                  </h3>
+                  {!editingSummary && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDraftSummary(brief.executiveSummary);
+                        setDraftObjectives(brief.projectObjectives.join('\n'));
+                        setDraftTargetUsers(brief.targetUsers.join(', '));
+                        setDraftInScope(brief.inScope.join('\n'));
+                        setDraftOutScope(brief.outOfScope.join('\n'));
+                        setEditingSummary(true);
+                      }}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-[#D6B87C] hover:text-[#E3C88E]"
+                    >
+                      <Pencil className="h-3 w-3" />
+                      Edit Brief
+                    </button>
+                  )}
+                </div>
+
+                {editingSummary ? (
+                  <div className="mt-4 space-y-3">
+                    <div>
+                      <label className="block text-xs text-[#8C93A0]">
+                        Executive Summary
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={draftSummary}
+                        onChange={(e) => setDraftSummary(e.target.value)}
+                        className="surface-well mt-1 w-full rounded-lg p-2.5 text-sm text-[#F4F1EA] focus:border-[#D6B87C]/60 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[#8C93A0]">
+                        Project Objectives (one per line)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={draftObjectives}
+                        onChange={(e) => setDraftObjectives(e.target.value)}
+                        placeholder="Add measurable project objectives..."
+                        className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-[#8C93A0]">
+                        Target Users (comma separated)
+                      </label>
+                      <input
+                        type="text"
+                        value={draftTargetUsers}
+                        onChange={(e) => setDraftTargetUsers(e.target.value)}
+                        className="surface-well mt-1 w-full rounded-lg px-2.5 py-2 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className="block text-xs text-[#8C93A0]">
+                          In Scope (one per line)
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={draftInScope}
+                          onChange={(e) => setDraftInScope(e.target.value)}
+                          className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs text-[#8C93A0]">
+                          Out of Scope (one per line)
+                        </label>
+                        <textarea
+                          rows={4}
+                          value={draftOutScope}
+                          onChange={(e) => setDraftOutScope(e.target.value)}
+                          className="surface-well mt-1 w-full rounded-lg p-2.5 text-xs text-[#E5E0D5] focus:border-[#D6B87C]/60 focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setEditingSummary(false)}
+                        className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleSaveSummary}
+                        className="rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3.5 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] active:scale-[0.98]"
+                      >
+                        Save Brief
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="mt-3 space-y-4">
+                    <p className="text-sm leading-relaxed text-[#C9C5BC]">
+                      {brief.executiveSummary}
+                    </p>
+
+                    {brief.projectObjectives.length > 0 && (
+                      <div className="border-t border-white/[0.06] pt-3.5">
+                        <p className="text-xs font-medium text-[#D6B87C]">
+                          Project Objectives
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-xs text-[#D5D1C8]">
+                          {brief.projectObjectives.map((obj, idx) => (
+                            <li key={idx} className="leading-relaxed">
+                              <span className="font-mono text-[#8C93A0]">
+                                {String(idx + 1).padStart(2, '0')}.
+                              </span>{' '}
+                              {obj}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <div className="text-xs text-[#8C93A0]">
+                      <span className="font-medium text-[#E5E0D5]">Target Users: </span>
+                      {brief.targetUsers.join(' · ')}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
+                      <div>
+                        <p className="text-xs font-medium text-[#D6B87C]">In Scope</p>
+                        <ul className="mt-2 space-y-1.5 text-xs text-[#B6BCC8]">
+                          {brief.inScope.map((item, idx) => (
+                            <li key={idx} className="leading-relaxed">
+                              — {item}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <p className="text-xs font-medium text-[#8C93A0]">
+                          Out of Scope / Phase 2
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-xs text-[#8C93A0]">
+                          {brief.outOfScope.length > 0 ? (
+                            brief.outOfScope.map((item, idx) => (
+                              <li key={idx} className="leading-relaxed">
+                                — {item}
+                              </li>
+                            ))
+                          ) : (
+                            <li>No exclusions specified yet.</li>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </SpatialCard>
+            </div>
+          </div>
+
+          {(brief.documents || []).length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/[0.07] bg-[#0D1119] px-4 py-2.5 text-xs">
+              <span className="font-mono text-[10px] uppercase tracking-wider text-[#6E91B8]">
+                Source Documents:
+              </span>
+              {(brief.documents || []).map((docMeta) => (
+                <span
+                  key={docMeta.id}
+                  className="rounded border border-white/10 bg-[#121622] px-2 py-0.5 text-[11px] text-[#E5E0D5]"
+                >
+                  {docMeta.name} ({docMeta.format})
+                </span>
+              ))}
+            </div>
+          )}
+
+          <SmartSuggestionsPanel
+            suggestions={brief.suggestions || []}
+            onUpdateSuggestion={(id, patch) =>
+              onUpdateBrief((prev) => ({
+                ...prev,
+                suggestions: (prev.suggestions || []).map((s) =>
+                  s.id === id ? { ...s, ...patch } : s
+                ),
+              }))
+            }
+            onAddSuggestion={(sug) =>
+              onUpdateBrief((prev) => ({
+                ...prev,
+                suggestions: [sug, ...(prev.suggestions || [])],
+              }))
+            }
+          />
+
+          <ScenarioSimulator brief={brief} />
+
+          <ScopeRiskRadar
+            dimensions={brief.riskRadar}
+            risks={brief.scopeRisks}
+            onInspectEvidence={inspectEvidenceQuote}
+            onUpdateRisk={(riskId, patch) =>
+              onUpdateBrief((prev) => ({
+                ...prev,
+                scopeRisks: prev.scopeRisks.map((r) =>
+                  r.id === riskId ? { ...r, ...patch } : r
+                ),
+              }))
+            }
+            onAddRisk={(risk: ScopeRiskItem) =>
+              onUpdateBrief((prev) => ({
+                ...prev,
+                scopeRisks: [risk, ...prev.scopeRisks],
+              }))
+            }
+          />
+        </div>
+      )}
+
+      {/* TAB 2: REQUIREMENTS INTELLIGENCE */}
+      {activeTab === 'requirements' && (
+        <div className="space-y-8">
+          {/* Confirmed Requirements */}
+          <section aria-label="Confirmed requirements">
+            <SpatialCard tiltIntensity="none" className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                    Confirmed Requirements
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#8C93A0]">
+                    Explicitly requested capabilities backed by verbatim evidence quotes.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleApproveAllConfirmed}
+                    className="rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap"
+                  >
+                    Approve Pending
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddReq((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add Requirement
+                  </button>
+                </div>
+              </div>
+
+            {showAddReq && (
+              <form
+                onSubmit={handleAddConfirmedReq}
+                className="mt-4 space-y-3 rounded-lg border border-[#2B2F38] bg-[#0F1114] p-4"
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <input
+                    type="text"
+                    value={newReqTitle}
+                    onChange={(e) => setNewReqTitle(e.target.value)}
+                    placeholder="Requirement title"
+                    className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    required
+                  />
+                  <input
+                    type="text"
+                    value={newReqCategory}
+                    onChange={(e) => setNewReqCategory(e.target.value)}
+                    placeholder="Category"
+                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  />
+                  <select
+                    value={newReqPriority}
+                    onChange={(e) => setNewReqPriority(e.target.value as PriorityLevel)}
+                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  >
+                    <option value="Must-Have">Must-Have</option>
+                    <option value="Should-Have">Should-Have</option>
+                    <option value="Nice-to-Have">Nice-to-Have</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  value={newReqDesc}
+                  onChange={(e) => setNewReqDesc(e.target.value)}
+                  placeholder="Detailed specification..."
+                  className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  required
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddReq(false)}
+                    className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                  >
+                    Add to Brief
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="divide-y divide-[#20232A]">
+              {filterByStatus(brief.confirmedRequirements).length === 0 ? (
+                <p className="py-6 text-sm text-[#8C93A0]">
+                  No confirmed requirements match the selected filter.
+                </p>
+              ) : (
+                filterByStatus(brief.confirmedRequirements).map((req) => {
+                  const key = `conf-${req.id}`;
+                  const isEditing = editingItemKey === key;
+                  return (
+                    <div
+                      key={req.id}
+                      className={`py-4 transition-opacity ${
+                        req.status === 'rejected' ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    >
+                      {isEditing ? (
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              placeholder="Title"
+                              className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={editCategory}
+                              onChange={(e) => setEditCategory(e.target.value)}
+                              placeholder="Category"
+                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            />
+                            <select
+                              value={editPriority}
+                              onChange={(e) => setEditPriority(e.target.value)}
+                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            >
+                              <option value="Must-Have">Must-Have</option>
+                              <option value="Should-Have">Should-Have</option>
+                              <option value="Nice-to-Have">Nice-to-Have</option>
+                            </select>
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={editBody}
+                            onChange={(e) => setEditBody(e.target.value)}
+                            placeholder="Description"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={editEvidence}
+                            onChange={(e) => setEditEvidence(e.target.value)}
+                            placeholder="Supporting evidence quote"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingItemKey(null)}
+                              className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateConfirmed(req.id, {
+                                  title: editTitle.trim() || req.title,
+                                  description: editBody.trim() || req.description,
+                                  category: editCategory.trim() || req.category,
+                                  priority:
+                                    (editPriority as PriorityLevel) || req.priority,
+                                  evidenceQuote:
+                                    editEvidence.trim() || req.evidenceQuote,
+                                });
+                                setEditingItemKey(null);
+                              }}
+                              className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1.5">
+                              <EvidenceBadges
+                                reqCode={req.reqCode}
+                                classification={req.classification || 'Explicit'}
+                                evidenceStatus={req.evidenceStatus}
+                                evidenceVerified={req.evidenceVerified}
+                                interpretationConfidence={req.interpretationConfidence}
+                                sourceDocument={req.sourceDocument}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                              <span className="font-medium text-[#E5E0D5]">
+                                {req.priority}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>{req.category}</span>
+                              <span aria-hidden="true">·</span>
+                              {renderStatusText(req.status)}
+                            </div>
+                            <h3 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                              {req.title}
+                            </h3>
+                            <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
+                              {req.description}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#8A919E]">
+                              <span className="italic">
+                                Evidence: &ldquo;{req.evidenceQuote}&rdquo;
+                              </span>
+                              {req.evidenceVerified !== false && (
+                                <button
+                                  type="button"
+                                  onClick={() => inspectEvidenceQuote(req.evidenceQuote)}
+                                  className="text-[11px] font-medium text-[#D6B87C] hover:underline"
+                                >
+                                  Verify in source
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItemKey(key);
+                                setEditTitle(req.title);
+                                setEditBody(req.description);
+                                setEditCategory(req.category);
+                                setEditEvidence(req.evidenceQuote);
+                                setEditPriority(req.priority);
+                              }}
+                              title="Edit requirement"
+                              className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateConfirmed(req.id, {
+                                  status:
+                                    req.status === 'approved' ? 'pending' : 'approved',
+                                })
+                              }
+                              title="Approve requirement"
+                              className={`rounded-md p-1.5 ${
+                                req.status === 'approved'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateConfirmed(req.id, {
+                                  status:
+                                    req.status === 'rejected' ? 'pending' : 'rejected',
+                                })
+                              }
+                              title={
+                                req.status === 'rejected'
+                                  ? 'Restore requirement'
+                                  : 'Reject requirement'
+                              }
+                              className={`rounded-md p-1.5 ${
+                                req.status === 'rejected'
+                                  ? 'bg-[#23262D] text-[#F4F1EA]'
+                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                              }`}
+                            >
+                              {req.status === 'rejected' ? (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              ) : (
+                                <X className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            </SpatialCard>
+          </section>
+
+          {/* Ambiguous Requirements */}
+          <section aria-label="Ambiguous requirements">
+            <SpatialCard tiltIntensity="none" className="p-6">
+              <div className="border-b border-white/[0.06] pb-4">
+                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                  Ambiguous Requirements
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8C93A0]">
+                  Vague or unquantified statements flagged for client sign-off. Approve to
+                  lock in the suggested interpretation.
+                </p>
+              </div>
+
+            <div className="divide-y divide-[#20232A]">
+              {filterByStatus(brief.ambiguousRequirements).length === 0 ? (
+                <p className="py-6 text-sm text-[#8C93A0]">
+                  No ambiguous requirements match the selected filter.
+                </p>
+              ) : (
+                filterByStatus(brief.ambiguousRequirements).map((amb) => {
+                  const key = `amb-${amb.id}`;
+                  const isEditing = editingItemKey === key;
+                  return (
+                    <div
+                      key={amb.id}
+                      className={`py-4 transition-opacity ${
+                        amb.status === 'rejected' ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    >
+                      {isEditing ? (
+                        <div className="space-y-2.5">
+                          <input
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            placeholder="Title"
+                            className="w-full rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={editBody}
+                            onChange={(e) => setEditBody(e.target.value)}
+                            placeholder="Why it's ambiguous"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <textarea
+                            rows={2}
+                            value={editSecondary}
+                            onChange={(e) => setEditSecondary(e.target.value)}
+                            placeholder="Suggested interpretation"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={editEvidence}
+                            onChange={(e) => setEditEvidence(e.target.value)}
+                            placeholder="Supporting evidence quote"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingItemKey(null)}
+                              className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateAmbiguous(amb.id, {
+                                  title: editTitle.trim() || amb.title,
+                                  ambiguityReason: editBody.trim() || amb.ambiguityReason,
+                                  suggestedInterpretation:
+                                    editSecondary.trim() || amb.suggestedInterpretation,
+                                  evidenceQuote:
+                                    editEvidence.trim() || amb.evidenceQuote,
+                                });
+                                setEditingItemKey(null);
+                              }}
+                              className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1.5">
+                              <EvidenceBadges
+                                reqCode={amb.reqCode}
+                                classification={amb.classification || 'Inferred'}
+                                evidenceStatus={amb.evidenceStatus}
+                                evidenceVerified={amb.evidenceVerified}
+                                interpretationConfidence={amb.interpretationConfidence}
+                                sourceDocument={amb.sourceDocument}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                              <span className="text-[#E0A96D]">Ambiguity Flagged</span>
+                              <span aria-hidden="true">·</span>
+                              {renderStatusText(amb.status)}
+                            </div>
+                            <h3 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                              {amb.title}
+                            </h3>
+                            <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
+                              <span className="font-medium text-[#E5E0D5]">Why unclear: </span>
+                              {amb.ambiguityReason}
+                            </p>
+                            <p className="mt-1 text-xs leading-relaxed text-[#D6B87C]">
+                              <span className="font-medium">Suggested baseline: </span>
+                              {amb.suggestedInterpretation}
+                            </p>
+                            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#8A919E]">
+                              <span className="italic">
+                                Evidence: &ldquo;{amb.evidenceQuote}&rdquo;
+                              </span>
+                              {amb.evidenceVerified && (
+                                <button
+                                  type="button"
+                                  onClick={() => inspectEvidenceQuote(amb.evidenceQuote)}
+                                  className="text-[11px] font-medium text-[#D6B87C] hover:underline"
+                                >
+                                  Verify in source
+                                </button>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItemKey(key);
+                                setEditTitle(amb.title);
+                                setEditBody(amb.ambiguityReason);
+                                setEditSecondary(amb.suggestedInterpretation);
+                                setEditEvidence(amb.evidenceQuote);
+                              }}
+                              title="Edit ambiguity"
+                              className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateAmbiguous(amb.id, {
+                                  status:
+                                    amb.status === 'approved' ? 'pending' : 'approved',
+                                })
+                              }
+                              title="Approve suggested baseline"
+                              className={`rounded-md p-1.5 ${
+                                amb.status === 'approved'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateAmbiguous(amb.id, {
+                                  status:
+                                    amb.status === 'rejected' ? 'pending' : 'rejected',
+                                })
+                              }
+                              title={
+                                amb.status === 'rejected' ? 'Restore item' : 'Reject item'
+                              }
+                              className={`rounded-md p-1.5 ${
+                                amb.status === 'rejected'
+                                  ? 'bg-[#23262D] text-[#F4F1EA]'
+                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                              }`}
+                            >
+                              {amb.status === 'rejected' ? (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              ) : (
+                                <X className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            </SpatialCard>
+          </section>
+
+          {/* Missing Technical Requirements */}
+          <section aria-label="Missing technical requirements">
+            <SpatialCard tiltIntensity="none" className="p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
+                <div>
+                  <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                    Missing Technical Requirements &amp; Gaps
+                  </h2>
+                  <p className="mt-0.5 text-xs text-[#8C93A0]">
+                    Essential technical, security, and operational specifications omitted from
+                    the client request.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAddMissing((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#12141A] px-3 py-1.5 text-xs font-medium text-[#D5D1C8] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-[#D6B87C]/50 hover:text-[#D6B87C] active:scale-[0.98] whitespace-nowrap"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Gap
+                </button>
+              </div>
+
+            {showAddMissing && (
+              <form
+                onSubmit={handleAddMissingReq}
+                className="mt-4 space-y-3 rounded-lg border border-[#2B2F38] bg-[#0F1114] p-4"
+              >
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                  <input
+                    type="text"
+                    value={newMissTitle}
+                    onChange={(e) => setNewMissTitle(e.target.value)}
+                    placeholder="Missing requirement title"
+                    className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                    required
+                  />
+                  <input
+                    type="text"
+                    value={newMissCategory}
+                    onChange={(e) => setNewMissCategory(e.target.value)}
+                    placeholder="Category"
+                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  />
+                  <select
+                    value={newMissImpact}
+                    onChange={(e) => setNewMissImpact(e.target.value as ImpactLevel)}
+                    className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  >
+                    <option value="High">High Impact</option>
+                    <option value="Medium">Medium Impact</option>
+                    <option value="Low">Low Impact</option>
+                  </select>
+                </div>
+                <textarea
+                  rows={2}
+                  value={newMissDesc}
+                  onChange={(e) => setNewMissDesc(e.target.value)}
+                  placeholder="What specification is missing..."
+                  className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  required
+                />
+                <input
+                  type="text"
+                  value={newMissRationale}
+                  onChange={(e) => setNewMissRationale(e.target.value)}
+                  placeholder="Why it matters (rationale)"
+                  className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowAddMissing(false)}
+                    className="rounded-lg px-3 py-1.5 text-xs text-[#9BA1AC]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                  >
+                    Save Gap
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="divide-y divide-[#20232A]">
+              {filterByStatus(brief.missingRequirements).length === 0 ? (
+                <p className="py-6 text-sm text-[#8C93A0]">
+                  No missing requirements match the selected filter.
+                </p>
+              ) : (
+                filterByStatus(brief.missingRequirements).map((miss) => {
+                  const key = `miss-${miss.id}`;
+                  const isEditing = editingItemKey === key;
+                  return (
+                    <div
+                      key={miss.id}
+                      className={`py-4 transition-opacity ${
+                        miss.status === 'rejected' ? 'opacity-45' : 'opacity-100'
+                      }`}
+                    >
+                      {isEditing ? (
+                        <div className="space-y-2.5">
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                            />
+                            <input
+                              type="text"
+                              value={editCategory}
+                              onChange={(e) => setEditCategory(e.target.value)}
+                              placeholder="Category"
+                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            />
+                            <select
+                              value={editPriority}
+                              onChange={(e) => setEditPriority(e.target.value)}
+                              className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                            >
+                              <option value="High">High Impact</option>
+                              <option value="Medium">Medium Impact</option>
+                              <option value="Low">Low Impact</option>
+                            </select>
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={editBody}
+                            onChange={(e) => setEditBody(e.target.value)}
+                            placeholder="Description"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={editSecondary}
+                            onChange={(e) => setEditSecondary(e.target.value)}
+                            placeholder="Rationale"
+                            className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#A3A9B5] focus:border-[#D6B87C] focus:outline-none"
+                          />
+                          <div className="flex justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingItemKey(null)}
+                              className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateMissing(miss.id, {
+                                  title: editTitle.trim() || miss.title,
+                                  description: editBody.trim() || miss.description,
+                                  rationale: editSecondary.trim() || miss.rationale,
+                                  category: editCategory.trim() || miss.category,
+                                  impact: (editPriority as ImpactLevel) || miss.impact,
+                                });
+                                setEditingItemKey(null);
+                              }}
+                              className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                            >
+                              Save
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="min-w-0 flex-1">
+                            <div className="mb-1.5">
+                              <EvidenceBadges
+                                reqCode={miss.reqCode}
+                                classification={miss.classification || 'Missing'}
+                                interpretationConfidence={miss.interpretationConfidence}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                              <span
+                                className={
+                                  miss.impact === 'High'
+                                    ? 'font-medium text-[#E07A5F]'
+                                    : 'text-[#D6B87C]'
+                                }
+                              >
+                                {miss.impact} Impact
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <span>{miss.category}</span>
+                              <span aria-hidden="true">·</span>
+                              {renderStatusText(miss.status)}
+                            </div>
+                            <h3 className="mt-1 text-sm font-semibold text-[#F4F1EA]">
+                              {miss.title}
+                            </h3>
+                            <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
+                              {miss.description}
+                            </p>
+                            <p className="mt-1 text-xs text-[#8C93A0]">
+                              Rationale: {miss.rationale}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingItemKey(key);
+                                setEditTitle(miss.title);
+                                setEditBody(miss.description);
+                                setEditSecondary(miss.rationale);
+                                setEditCategory(miss.category);
+                                setEditPriority(miss.impact);
+                              }}
+                              title="Edit missing requirement"
+                              className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateMissing(miss.id, {
+                                  status:
+                                    miss.status === 'approved' ? 'pending' : 'approved',
+                                })
+                              }
+                              title="Include in brief"
+                              className={`rounded-md p-1.5 ${
+                                miss.status === 'approved'
+                                  ? 'bg-emerald-500/15 text-emerald-400'
+                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                              }`}
+                            >
+                              <Check className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateMissing(miss.id, {
+                                  status:
+                                    miss.status === 'rejected' ? 'pending' : 'rejected',
+                                })
+                              }
+                              title={
+                                miss.status === 'rejected' ? 'Restore item' : 'Exclude item'
+                              }
+                              className={`rounded-md p-1.5 ${
+                                miss.status === 'rejected'
+                                  ? 'bg-[#23262D] text-[#F4F1EA]'
+                                  : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                              }`}
+                            >
+                              {miss.status === 'rejected' ? (
+                                <RotateCcw className="h-3.5 w-3.5" />
+                              ) : (
+                                <X className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+            </SpatialCard>
+          </section>
+        </div>
+      )}
+
+      {/* CONFLICTS TAB */}
+      {activeTab === 'conflicts' && (
+        <ConflictsPanel
+          rawInput={project.rawInput}
+          brief={brief}
+          onUpdateConflict={(conflictId, patch: Partial<BriefConflict>) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              conflicts: (prev.conflicts || []).map((c) =>
+                c.id === conflictId ? { ...c, ...patch } : c
+              ),
+            }))
+          }
+          onReplaceConflicts={(conflicts) =>
+            onUpdateBrief((prev) => ({ ...prev, conflicts }))
+          }
+          onRequestClarification={(conflict) =>
+            onUpdateBrief((prev) => {
+              const alreadyAdded = prev.prioritisedQuestions.some(
+                (q) => q.question.toLowerCase() === conflict.suggestedQuestion.toLowerCase()
+              );
+              const nextQuestions = alreadyAdded
+                ? prev.prioritisedQuestions
+                : [
+                    {
+                      id: `q-conflict-${Date.now()}`,
+                      question: conflict.suggestedQuestion,
+                      priority:
+                        conflict.severity === 'Critical' || conflict.severity === 'High'
+                          ? ('P0' as const)
+                          : ('P1' as const),
+                      targetStakeholder: 'Product Owner',
+                      context: `Conflict clarification: ${conflict.title}`,
+                      relatedRequirementIds: conflict.relatedRequirementIds,
+                      status: 'approved' as const,
+                    },
+                    ...prev.prioritisedQuestions,
+                  ];
+              return {
+                ...prev,
+                prioritisedQuestions: nextQuestions,
+                conflicts: (prev.conflicts || []).map((c) =>
+                  c.id === conflict.id
+                    ? { ...c, resolutionStatus: 'clarification_requested' }
+                    : c
+                ),
+              };
+            })
+          }
+          onInspectEvidence={inspectEvidenceQuote}
+        />
+      )}
+
+      {/* TAB 3: PRIORITISED CLIENT QUESTIONS */}
+      {activeTab === 'questions' && (
+        <section aria-label="Prioritised client questions">
+          <SpatialCard tiltIntensity="none" className="p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] pb-4">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                  Prioritised Client Questions
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8C93A0]">
+                  Discovery agenda ranked by scoping impact. Record client responses directly
+                  under each question to raise live readiness.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAddQuestion((prev) => !prev)}
+                className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                Add Question
+              </button>
+            </div>
+
+          {showAddQuestion && (
+            <form
+              onSubmit={handleAddQuestion}
+              className="mt-4 space-y-3 rounded-lg border border-[#2B2F38] bg-[#0F1114] p-4"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+                <input
+                  type="text"
+                  value={newQText}
+                  onChange={(e) => setNewQText(e.target.value)}
+                  placeholder="Question to ask client..."
+                  className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  required
+                />
+                <input
+                  type="text"
+                  value={newQStakeholder}
+                  onChange={(e) => setNewQStakeholder(e.target.value)}
+                  placeholder="Stakeholder"
+                  className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                />
+                <select
+                  value={newQPriority}
+                  onChange={(e) => setNewQPriority(e.target.value as QuestionPriority)}
+                  className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                >
+                  <option value="P0">P0 — Blocking</option>
+                  <option value="P1">P1 — High</option>
+                  <option value="P2">P2 — Medium</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                value={newQContext}
+                onChange={(e) => setNewQContext(e.target.value)}
+                placeholder="Why this question matters for architecture or timeline"
+                className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddQuestion(false)}
+                  className="px-3 py-1.5 text-xs text-[#9BA1AC]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                >
+                  Add Question
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="divide-y divide-[#20232A]">
+            {filterByStatus(brief.prioritisedQuestions).length === 0 ? (
+              <p className="py-6 text-sm text-[#8C93A0]">
+                No client questions match the selected filter.
+              </p>
+            ) : (
+              filterByStatus(brief.prioritisedQuestions).map((q) => {
+                const key = `q-${q.id}`;
+                const isEditing = editingItemKey === key;
+                const isAnswering = answeringQuestionId === q.id;
+                return (
+                  <div
+                    key={q.id}
+                    className={`py-4 transition-opacity ${
+                      q.status === 'rejected' ? 'opacity-45' : 'opacity-100'
+                    }`}
+                  >
+                    {isEditing ? (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-4">
+                          <input
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            placeholder="Question"
+                            className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={editCategory}
+                            onChange={(e) => setEditCategory(e.target.value)}
+                            placeholder="Stakeholder"
+                            className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                          />
+                          <select
+                            value={editPriority}
+                            onChange={(e) => setEditPriority(e.target.value)}
+                            className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                          >
+                            <option value="P0">P0</option>
+                            <option value="P1">P1</option>
+                            <option value="P2">P2</option>
+                          </select>
+                        </div>
+                        <input
+                          type="text"
+                          value={editBody}
+                          onChange={(e) => setEditBody(e.target.value)}
+                          placeholder="Context"
+                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                        />
+                        <textarea
+                          rows={2}
+                          value={editSecondary}
+                          onChange={(e) => setEditSecondary(e.target.value)}
+                          placeholder="Recorded client answer or notes..."
+                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D6B87C] focus:border-[#D6B87C] focus:outline-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingItemKey(null)}
+                            className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateQuestion(q.id, {
+                                question: editTitle.trim() || q.question,
+                                targetStakeholder:
+                                  editCategory.trim() || q.targetStakeholder,
+                                context: editBody.trim() || q.context,
+                                priority: (editPriority as QuestionPriority) || q.priority,
+                                answerNotes: editSecondary.trim() || undefined,
+                              });
+                              setEditingItemKey(null);
+                            }}
+                            className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                            <span
+                              className={`font-mono font-semibold ${
+                                q.priority === 'P0'
+                                  ? 'text-[#E07A5F]'
+                                  : q.priority === 'P1'
+                                    ? 'text-[#D6B87C]'
+                                    : 'text-[#9BA1AC]'
+                              }`}
+                            >
+                              {q.priority}
+                            </span>
+                            <span aria-hidden="true">·</span>
+                            <span>Ask {q.targetStakeholder}</span>
+                            <span aria-hidden="true">·</span>
+                            {renderStatusText(q.status)}
+                          </div>
+                          <h3 className="mt-1 text-sm font-medium text-[#F4F1EA]">
+                            {q.question}
+                          </h3>
+                          <p className="mt-1 text-xs text-[#9BA1AC]">{q.context}</p>
+
+                          {isAnswering ? (
+                            <div className="mt-3 space-y-2 rounded-lg border border-[#2B2F38] bg-[#0F1114] p-3">
+                              <textarea
+                                rows={2}
+                                value={draftAnswerNote}
+                                onChange={(e) => setDraftAnswerNote(e.target.value)}
+                                placeholder="Paste or type the client's response..."
+                                className="w-full rounded-md border border-[#2A2E37] bg-[#131519] px-3 py-1.5 text-xs text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                              />
+                              <div className="flex justify-end gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setAnsweringQuestionId(null)}
+                                  className="px-2.5 py-1 text-xs text-[#9BA1AC] hover:text-[#F4F1EA]"
+                                >
+                                  Cancel
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    updateQuestion(q.id, {
+                                      answerNotes: draftAnswerNote.trim() || undefined,
+                                      status:
+                                        draftAnswerNote.trim() && q.status === 'pending'
+                                          ? 'approved'
+                                          : q.status,
+                                    });
+                                    setAnsweringQuestionId(null);
+                                  }}
+                                  className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                                >
+                                  Save Response
+                                </button>
+                              </div>
+                            </div>
+                          ) : (
+                            q.answerNotes && (
+                              <div className="mt-2 space-y-1.5 rounded-md border border-[#262B35] bg-[#0F1114] px-3 py-2 text-xs">
+                                <p className="text-[#D6B87C]">
+                                  Client response: {q.answerNotes}
+                                </p>
+                                {questionImpactNote[q.id] && (
+                                  <p className="text-[11px] text-emerald-300">
+                                    {questionImpactNote[q.id]}
+                                  </p>
+                                )}
+                              </div>
+                            )
+                          )}
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          {q.answerNotes && q.answerNotes.trim().length >= 2 && (
+                            <button
+                              type="button"
+                              disabled={reevaluatingQId === q.id}
+                              onClick={async () => {
+                                setReevaluatingQId(q.id);
+                                try {
+                                  const res = await fetch('/api/questions/reevaluate', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                      brief,
+                                      questionId: q.id,
+                                      answerText: q.answerNotes,
+                                    }),
+                                  });
+                                  const body = await res.json().catch(() => null);
+                                  if (res.ok && body?.evaluation) {
+                                    const ev = body.evaluation as {
+                                      relatedRequirementIds: string[];
+                                      impactSummary: string;
+                                      ambiguityUpdates: {
+                                        ambiguityId: string;
+                                        clarificationNote: string;
+                                      }[];
+                                      riskUpdates: {
+                                        riskId: string;
+                                        updatedMitigationNote: string;
+                                      }[];
+                                      resolvedConflictIds: string[];
+                                    };
+                                    onUpdateBrief((prev) => ({
+                                      ...prev,
+                                      prioritisedQuestions: prev.prioritisedQuestions.map(
+                                        (pq) =>
+                                          pq.id === q.id
+                                            ? {
+                                                ...pq,
+                                                relatedRequirementIds: Array.from(
+                                                  new Set([
+                                                    ...(pq.relatedRequirementIds || []),
+                                                    ...ev.relatedRequirementIds,
+                                                  ])
+                                                ),
+                                              }
+                                            : pq
+                                      ),
+                                      ambiguousRequirements:
+                                        prev.ambiguousRequirements.map((amb) => {
+                                          const upd = ev.ambiguityUpdates.find(
+                                            (u) => u.ambiguityId === amb.id
+                                          );
+                                          return upd
+                                            ? {
+                                                ...amb,
+                                                suggestedInterpretation: `${amb.suggestedInterpretation} [Clarified: ${upd.clarificationNote}]`,
+                                              }
+                                            : amb;
+                                        }),
+                                      scopeRisks: prev.scopeRisks.map((rk) => {
+                                        const upd = ev.riskUpdates.find(
+                                          (u) => u.riskId === rk.id
+                                        );
+                                        return upd
+                                          ? {
+                                              ...rk,
+                                              mitigation: `${rk.mitigation} [Updated: ${upd.updatedMitigationNote}]`,
+                                            }
+                                          : rk;
+                                      }),
+                                      conflicts: (prev.conflicts || []).map((cf) =>
+                                        ev.resolvedConflictIds.includes(cf.id)
+                                          ? {
+                                              ...cf,
+                                              resolutionStatus: 'resolved',
+                                              resolutionNotes: `Clarified via answer to question "${q.question.slice(0, 60)}"`,
+                                            }
+                                          : cf
+                                      ),
+                                    }));
+                                    setQuestionImpactNote((prev) => ({
+                                      ...prev,
+                                      [q.id]: ev.impactSummary,
+                                    }));
+                                  }
+                                } finally {
+                                  setReevaluatingQId(null);
+                                }
+                              }}
+                              title="Link answer to related requirements, ambiguities, and risks"
+                              className="inline-flex items-center gap-1 rounded-md border border-[#D6B87C]/35 bg-[#161B26] px-2 py-1 text-[11px] font-medium text-[#D6B87C] hover:border-[#D6B87C] disabled:opacity-50 whitespace-nowrap"
+                            >
+                              {reevaluatingQId === q.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <Sparkles className="h-3 w-3" />
+                              )}
+                              Re-evaluate
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAnsweringQuestionId(q.id);
+                              setDraftAnswerNote(q.answerNotes || '');
+                            }}
+                            title="Add or update client response"
+                            className="inline-flex items-center gap-1 rounded-md border border-[#272B34] bg-[#181B20] px-2.5 py-1 text-[11px] font-medium text-[#D5D1C8] hover:border-[#D6B87C]/50 hover:text-[#D6B87C] whitespace-nowrap"
+                          >
+                            <MessageSquarePlus className="h-3 w-3" />
+                            {q.answerNotes ? 'Edit Response' : 'Add Response'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingItemKey(key);
+                              setEditTitle(q.question);
+                              setEditCategory(q.targetStakeholder);
+                              setEditBody(q.context);
+                              setEditSecondary(q.answerNotes || '');
+                              setEditPriority(q.priority);
+                            }}
+                            title="Edit question"
+                            className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQuestion(q.id, {
+                                status: q.status === 'approved' ? 'pending' : 'approved',
+                              })
+                            }
+                            title="Approve for client agenda"
+                            className={`rounded-md p-1.5 ${
+                              q.status === 'approved'
+                                ? 'bg-emerald-500/15 text-emerald-400'
+                                : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-emerald-400'
+                            }`}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateQuestion(q.id, {
+                                status: q.status === 'rejected' ? 'pending' : 'rejected',
+                              })
+                            }
+                            title={
+                              q.status === 'rejected'
+                                ? 'Restore question'
+                                : 'Dismiss question'
+                            }
+                            className={`rounded-md p-1.5 ${
+                              q.status === 'rejected'
+                                ? 'bg-[#23262D] text-[#F4F1EA]'
+                                : 'text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#E07A5F]'
+                            }`}
+                          >
+                            {q.status === 'rejected' ? (
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            ) : (
+                              <X className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          </SpatialCard>
+        </section>
+      )}
+
+      {/* SCOPE CHANGE IMPACT TAB */}
+      {activeTab === 'change-impact' && (
+        <ChangeImpactPanel
+          brief={brief}
+          onAddProposal={(proposal: ScopeChangeProposal) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              changeProposals: [proposal, ...(prev.changeProposals || [])],
+            }))
+          }
+          onAcceptProposal={(proposal) =>
+            onUpdateBrief((prev) => {
+              const baseCount =
+                prev.confirmedRequirements.length +
+                prev.ambiguousRequirements.length +
+                prev.missingRequirements.length;
+              const addedReqs: ConfirmedRequirement[] = proposal.newRequirements.map(
+                (nr, idx) => ({
+                  id: `req-chg-${Date.now()}-${idx}`,
+                  reqCode: `REQ-${String(baseCount + idx + 1).padStart(3, '0')}`,
+                  title: nr.title,
+                  description: nr.description,
+                  category: nr.category,
+                  priority: nr.priority,
+                  evidenceQuote: `Accepted scope change (${proposal.id}): ${proposal.proposedChange.slice(0, 180)}`,
+                  evidenceVerified: true,
+                  evidenceStatus: 'verified_verbatim',
+                  classification: 'Explicit',
+                  interpretationConfidence: 'High',
+                  status: 'approved',
+                })
+              );
+              const addedRisks: ScopeRiskItem[] = proposal.riskChanges.map((rc, idx) => ({
+                id: `risk-chg-${Date.now()}-${idx}`,
+                title: rc.title,
+                dimension: rc.dimension,
+                severity: rc.severity,
+                likelihood: 'Medium',
+                mitigation: rc.mitigation,
+                evidenceQuote: `Scope change proposal: ${proposal.proposedChange.slice(0, 140)}`,
+                evidenceVerified: true,
+                evidenceStatus: 'verified_verbatim',
+                status: 'pending',
+              }));
+              return {
+                ...prev,
+                confirmedRequirements: [...addedReqs, ...prev.confirmedRequirements],
+                scopeRisks: [...addedRisks, ...prev.scopeRisks],
+                changeProposals: (prev.changeProposals || []).map((p) =>
+                  p.id === proposal.id ? { ...p, status: 'accepted' } : p
+                ),
+              };
+            })
+          }
+          onRejectProposal={(proposalId) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              changeProposals: (prev.changeProposals || []).map((p) =>
+                p.id === proposalId ? { ...p, status: 'rejected' } : p
+              ),
+            }))
+          }
+          onRequestClarification={(proposal) =>
+            onUpdateBrief((prev) => {
+              const addedQuestions: ClientQuestion[] = proposal.clarificationQuestions.map(
+                (cq, idx) => ({
+                  id: `q-chg-${Date.now()}-${idx}`,
+                  question: cq.question,
+                  priority: cq.priority,
+                  targetStakeholder: cq.targetStakeholder,
+                  context: `Scope Change (${proposal.proposedChange.slice(0, 80)}): ${cq.context}`,
+                  status: 'approved',
+                })
+              );
+              return {
+                ...prev,
+                prioritisedQuestions: [...addedQuestions, ...prev.prioritisedQuestions],
+                changeProposals: (prev.changeProposals || []).map((p) =>
+                  p.id === proposal.id
+                    ? { ...p, status: 'clarification_requested' }
+                    : p
+                ),
+              };
+            })
+          }
+        />
+      )}
+
+      {/* TAB: REQUIREMENT TRACEABILITY MATRIX */}
+      {activeTab === 'traceability' && (
+        <TraceabilityPanel
+          brief={brief}
+          onInspectEvidence={inspectEvidenceQuote}
+          onNavigateTab={(tab) => setActiveTab(tab)}
+        />
+      )}
+
+      {/* TAB: DEPENDENCIES GRAPH */}
+      {activeTab === 'dependencies' && (
+        <DependenciesPanel
+          brief={brief}
+          onAddDependency={(dep) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              dependencies: [...(prev.dependencies || []), dep],
+            }))
+          }
+          onRemoveDependency={(depId) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              dependencies: (prev.dependencies || []).filter((d) => d.id !== depId),
+            }))
+          }
+          onReplaceDependencies={(deps) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              dependencies: deps,
+            }))
+          }
+        />
+      )}
+
+      {/* TAB: QA TEST CASES */}
+      {activeTab === 'test-cases' && (
+        <TestCasesPanel
+          brief={brief}
+          onReplaceTestCases={(nextCases) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              testCases: nextCases,
+            }))
+          }
+          onUpdateTestCase={(id, patch) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              testCases: (prev.testCases || []).map((tc) =>
+                tc.id === id ? { ...tc, ...patch } : tc
+              ),
+            }))
+          }
+          onRemoveTestCase={(id) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              testCases: (prev.testCases || []).filter((tc) => tc.id !== id),
+            }))
+          }
+        />
+      )}
+
+      {/* TAB: FUNCTIONAL DELIVERABLES CHECKLIST */}
+      {activeTab === 'deliverables' && (
+        <section aria-label="Functional deliverables checklist">
+          <SpatialCard tiltIntensity="none" className="p-6">
+            <div className="flex flex-col gap-4 border-b border-white/[0.06] pb-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="font-display text-lg font-semibold text-[#F4F1EA]">
+                  Functional Deliverables Checklist
+                </h2>
+                <p className="mt-0.5 text-xs text-[#8C93A0]">
+                  Track shippable milestones and acceptance criteria from scoping through
+                  launch.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-4">
+                <div className="w-40">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[#9BA1AC]">Completion</span>
+                    <span className="font-mono font-semibold tabular-nums text-[#D6B87C]">
+                      {deliverablesStats.pct}%
+                    </span>
+                  </div>
+                  <div className="surface-well mt-1.5 h-2 w-full overflow-hidden rounded-full">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-[#C8A665] to-[#E5C98E] transition-all duration-300"
+                      style={{ width: `${deliverablesStats.pct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowAddDeliverable((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded-lg bg-gradient-to-b from-[#E2C68D] to-[#C8A665] px-3 py-1.5 text-xs font-semibold text-[#090A0D] shadow-[inset_0_1px_0_rgba(255,255,255,0.4)] hover:brightness-105 active:scale-[0.98] whitespace-nowrap shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Deliverable
+                </button>
+              </div>
+            </div>
+
+          {showAddDeliverable && (
+            <form
+              onSubmit={handleAddDeliverable}
+              className="mt-4 space-y-3 rounded-lg border border-[#2B2F38] bg-[#0F1114] p-4"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <input
+                  type="text"
+                  value={newDelTitle}
+                  onChange={(e) => setNewDelTitle(e.target.value)}
+                  placeholder="Deliverable title"
+                  className="sm:col-span-2 rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                  required
+                />
+                <select
+                  value={newDelPhase}
+                  onChange={(e) => setNewDelPhase(e.target.value as DeliverablePhase)}
+                  className="rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                >
+                  <option value="Phase 1: Foundation">Phase 1: Foundation</option>
+                  <option value="Phase 2: Core Build">Phase 2: Core Build</option>
+                  <option value="Phase 3: Launch">Phase 3: Launch</option>
+                </select>
+              </div>
+              <input
+                type="text"
+                value={newDelDesc}
+                onChange={(e) => setNewDelDesc(e.target.value)}
+                placeholder="Deliverable description"
+                className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+                required
+              />
+              <input
+                type="text"
+                value={newDelCriteria}
+                onChange={(e) => setNewDelCriteria(e.target.value)}
+                placeholder="Acceptance criteria (optional)"
+                className="w-full rounded-lg border border-[#2A2E37] bg-[#131519] px-3 py-2 text-sm text-[#F4F1EA] focus:border-[#D6B87C] focus:outline-none"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAddDeliverable(false)}
+                  className="px-3 py-1.5 text-xs text-[#9BA1AC]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="rounded-lg bg-[#D6B87C] px-3.5 py-1.5 text-xs font-semibold text-[#0B0C0E]"
+                >
+                  Add Deliverable
+                </button>
+              </div>
+            </form>
+          )}
+
+          <div className="divide-y divide-[#20232A]">
+            {brief.functionalDeliverables.length === 0 ? (
+              <p className="py-8 text-center text-sm text-[#8C93A0]">
+                No deliverables listed yet. Add your first deliverable above.
+              </p>
+            ) : (
+              brief.functionalDeliverables.map((del) => {
+                const key = `del-${del.id}`;
+                const isEditing = editingItemKey === key;
+                return (
+                  <div key={del.id} className="py-4">
+                    {isEditing ? (
+                      <div className="space-y-2.5">
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                          <input
+                            type="text"
+                            value={editTitle}
+                            onChange={(e) => setEditTitle(e.target.value)}
+                            className="sm:col-span-2 rounded-lg border border-[#D6B87C]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F4F1EA] focus:outline-none"
+                          />
+                          <select
+                            value={editPriority}
+                            onChange={(e) => setEditPriority(e.target.value)}
+                            className="rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F4F1EA] focus:outline-none"
+                          >
+                            <option value="Phase 1: Foundation">Phase 1: Foundation</option>
+                            <option value="Phase 2: Core Build">Phase 2: Core Build</option>
+                            <option value="Phase 3: Launch">Phase 3: Launch</option>
+                          </select>
+                        </div>
+                        <input
+                          type="text"
+                          value={editBody}
+                          onChange={(e) => setEditBody(e.target.value)}
+                          placeholder="Description"
+                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                        />
+                        <input
+                          type="text"
+                          value={editSecondary}
+                          onChange={(e) => setEditSecondary(e.target.value)}
+                          placeholder="Acceptance criteria"
+                          className="w-full rounded-lg border border-[#2A2E37] bg-[#0F1114] px-3 py-1.5 text-xs text-[#D5D1C8] focus:border-[#D6B87C] focus:outline-none"
+                        />
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setEditingItemKey(null)}
+                            className="px-2.5 py-1 text-xs text-[#9BA1AC]"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateDeliverable(del.id, {
+                                title: editTitle.trim() || del.title,
+                                description: editBody.trim() || del.description,
+                                acceptanceCriteria:
+                                  editSecondary.trim() || del.acceptanceCriteria,
+                                phase: (editPriority as DeliverablePhase) || del.phase,
+                              });
+                              setEditingItemKey(null);
+                            }}
+                            className="rounded-md bg-[#D6B87C] px-3 py-1 text-xs font-semibold text-[#0B0C0E]"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-start gap-3.5">
+                        <button
+                          type="button"
+                          role="checkbox"
+                          aria-checked={del.completed}
+                          aria-label={`Mark ${del.title} as ${
+                            del.completed ? 'incomplete' : 'completed'
+                          }`}
+                          onClick={() =>
+                            updateDeliverable(del.id, { completed: !del.completed })
+                          }
+                          className="mt-0.5 shrink-0 text-[#D6B87C] transition-colors hover:text-[#E3C88E]"
+                        >
+                          {del.completed ? (
+                            <CheckSquare className="h-5 w-5" />
+                          ) : (
+                            <Square className="h-5 w-5 text-[#5D6472]" />
+                          )}
+                        </button>
+
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#8C93A0]">
+                            <span className="text-[#D6B87C]">{del.phase}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{del.completed ? 'Completed' : 'Open'}</span>
+                          </div>
+                          <h3
+                            className={`mt-1 text-sm font-medium ${
+                              del.completed
+                                ? 'text-[#8C93A0] line-through'
+                                : 'text-[#F4F1EA]'
+                            }`}
+                          >
+                            {del.title}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed text-[#A3A9B5]">
+                            {del.description}
+                          </p>
+                          <p className="mt-1 text-xs text-[#7D8492]">
+                            Acceptance Criteria: {del.acceptanceCriteria}
+                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingItemKey(key);
+                              setEditTitle(del.title);
+                              setEditBody(del.description);
+                              setEditSecondary(del.acceptanceCriteria);
+                              setEditPriority(del.phase);
+                            }}
+                            title="Edit deliverable"
+                            className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-[#F4F1EA]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteDeliverable(del.id)}
+                            title="Remove deliverable"
+                            className="rounded-md p-1.5 text-[#8C93A0] hover:bg-[#1D2027] hover:text-red-400"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+          </SpatialCard>
+        </section>
+      )}
+
+      {showPortalModal && (
+        <ClientPortalModal
+          projectId={project.id}
+          brief={brief}
+          onClose={() => setShowPortalModal(false)}
+          onApplySubmission={(submission) =>
+            onUpdateBrief((prev) => {
+              const reqMap = new Map(
+                submission.requirementDecisions.map((d) => [d.id, d])
+              );
+              const qMap = new Map(
+                submission.questionAnswers
+                  .filter((a) => a.answer.trim().length > 0)
+                  .map((a) => [a.id, a.answer.trim()])
+              );
+              const chgMap = new Map(
+                submission.changeDecisions.map((c) => [c.id, c])
+              );
+
+              return {
+                ...prev,
+                confirmedRequirements: prev.confirmedRequirements.map((req) => {
+                  const dec = reqMap.get(req.id);
+                  if (!dec) return req;
+                  if (dec.decision === 'approved') {
+                    return { ...req, status: 'approved' };
+                  }
+                  if (dec.decision === 'rejected') {
+                    return { ...req, status: 'rejected' };
+                  }
+                  return { ...req, status: 'pending' };
+                }),
+                prioritisedQuestions: prev.prioritisedQuestions.map((q) => {
+                  const ans = qMap.get(q.id);
+                  if (!ans) return q;
+                  return {
+                    ...q,
+                    status: 'approved',
+                    answerNotes: `[Client Portal · ${submission.reviewerName}] ${ans}`,
+                  };
+                }),
+                changeProposals: (prev.changeProposals || []).map((cp) => {
+                  const dec = chgMap.get(cp.id);
+                  if (!dec) return cp;
+                  return {
+                    ...cp,
+                    status:
+                      dec.decision === 'approved'
+                        ? 'accepted'
+                        : dec.decision === 'rejected'
+                          ? 'rejected'
+                          : 'clarification_requested',
+                    decisionNotes: dec.comment || cp.decisionNotes,
+                  };
+                }),
+              };
+            })
+          }
+        />
+      )}
+    </div>
+  );
+}

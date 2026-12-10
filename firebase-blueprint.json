@@ -1,0 +1,80 @@
+{
+  "entities": {
+    "UserProject": {
+      "title": "UserProject",
+      "description": "A persisted CLARIVO software requirement intelligence project owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owning user.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "projectTitle": {
+          "type": "string",
+          "description": "Display title of the analyzed software project.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "clientName": {
+          "type": "string",
+          "description": "Client organization or stakeholder name.",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "rawInput": {
+          "type": "string",
+          "description": "Original unstructured client email, discovery notes, or project request.",
+          "minLength": 20,
+          "maxLength": 50000
+        },
+        "readinessIndex": {
+          "type": "number",
+          "description": "Validated Project Readiness Index score from 0 to 100."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the project was last updated."
+        },
+        "brief": {
+          "type": "object",
+          "description": "Structured, editable requirement intelligence brief map including optional conflicts, changeProposals, dependencies, testCases, documents, and suggestions arrays."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "projectTitle",
+        "clientName",
+        "rawInput",
+        "readinessIndex",
+        "createdAt",
+        "updatedAt",
+        "brief"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/projects/{projectId}": {
+      "schema": {
+        "$ref": "#/entities/UserProject"
+      },
+      "description": "User-owned CLARIVO analyzed requirement intelligence projects."
+    }
+  }
+}

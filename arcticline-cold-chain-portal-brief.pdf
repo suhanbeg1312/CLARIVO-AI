@@ -1,0 +1,712 @@
+%PDF-1.3
+%ºß¬à
+3 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 4 0 R
+>>
+endobj
+4 0 obj
+<<
+/Length 5466
+>>
+stream
+0.200025 w
+0 G
+0.05 0.06 0.08 rg
+0. 841.8899999999999864 595.2799999999999727 -108. re
+f
+BT
+/F2 10 Tf
+11.5 TL
+0.839 0.722 0.486 rg
+44. 807.8899999999999864 Td
+(CLARIVO  ·  REQUIREMENT INTELLIGENCE BRIEF) Tj
+ET
+BT
+/F2 19 Tf
+21.8499999999999979 TL
+0.957 0.945 0.918 rg
+44. 781.8899999999999864 Td
+(ArcticLine Cold-Chain Portal) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.686 0.706 0.745 rg
+44. 759.8899999999999864 Td
+(Client: ArcticLine Freight   |   Updated: 12/10/2026) Tj
+ET
+0.84 0.72 0.49 RG
+1. w
+439.2799999999999727 817.8899999999999864 m
+547.2799999999999727 817.8899999999999864 l
+549.4891389993231314 817.8899999999999864 551.2799999999999727 816.0991389993231451 551.2799999999999727 813.8899999999999864 c
+551.2799999999999727 761.8899999999999864 l
+551.2799999999999727 759.6808610006768276 549.070861000676814 757.8899999999999864 547.2799999999999727 757.8899999999999864 c
+439.2799999999999727 757.8899999999999864 l
+437.070861000676814 757.8899999999999864 435.2799999999999727 760.0991389993231451 435.2799999999999727 761.8899999999999864 c
+435.2799999999999727 813.8899999999999864 l
+435.2799999999999727 816.0991389993231451 437.4891389993231314 817.8899999999999864 439.2799999999999727 817.8899999999999864 c
+h
+S
+BT
+/F2 18 Tf
+20.6999999999999993 TL
+0.839 0.722 0.486 rg
+466.0099999999999909 791.8899999999999864 Td
+(68/100) Tj
+ET
+BT
+/F1 8 Tf
+9.1999999999999993 TL
+0.863 0.843 0.8 rg
+446.3599999999999568 775.8899999999999864 Td
+(CONDITIONALLY READY) Tj
+ET
+BT
+/F1 7.5 Tf
+8.625 TL
+0.588 0.824 0.686 rg
+462.7549999999999955 763.8899999999999864 Td
+(AI BASE: 48 \(+20\)) Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 703.8899999999999864 m
+551.2799999999999727 703.8899999999999864 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 687.8899999999999864 Td
+(Executive Summary & Readiness) Tj
+ET
+BT
+/F1 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 664.8500000000000227 Td
+(Dispatch and cold-chain temperature portal.) Tj
+ET
+BT
+/F2 9 Tf
+10.3499999999999996 TL
+0.322 0.345 0.384 rg
+44. 642.6499999999999773 Td
+(Readiness Breakdown — Clarity: 62/100  ·  Completeness: 48/100  ·  Feasibility: 71/100  ·  Alignment: 80/100) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.255 0.275 0.314 rg
+44. 625.8700000000000045 Td
+(Core goals stated; telemetry SLAs and auth missing.) Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 596.3799999999999955 m
+551.2799999999999727 596.3799999999999955 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 580.3799999999999955 Td
+(Project Objectives) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+50. 557.3399999999999181 Td
+(• Monitor trailer temperatures continuously) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+50. 540.8499999999999091 Td
+(• Alert on excursions above 38F) Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 514.3599999999999 m
+551.2799999999999727 514.3599999999999 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 498.3599999999999568 Td
+(Target Users & Scope Boundaries) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.176 0.196 0.227 rg
+44. 475.3199999999999363 Td
+(Target Users: Dispatchers · Drivers) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 456.8299999999999272 Td
+(In Scope:) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 441.3399999999999181 Td
+(— GPS tracking) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 425.8499999999999091 Td
+(— Alerting) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.322 0.345 0.384 rg
+44. 410.3599999999999 Td
+(Out of Scope / Phase 2:) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.353 0.376 0.416 rg
+54. 394.8699999999998909 Td
+(— ERP Accounting Sync) Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 369.3799999999998818 m
+551.2799999999999727 369.3799999999998818 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 353.3799999999998818 Td
+(Confirmed Requirements \(1\)) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 330.3399999999998613 Td
+([Must-Have] Temp Alert — Alerting \(approved\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 314.1399999999998727 Td
+(Alert above 38F) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.431 0.455 0.494 rg
+54. 298.6499999999998636 Td
+(Evidence: "rise above 38F") Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 270.5799999999998136 m
+551.2799999999999727 270.5799999999998136 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 254.5799999999998136 Td
+(Ambiguous Requirements \(1\)) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 231.5399999999998499 Td
+(Fast alerts \(pending\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 215.3399999999998045 Td
+(Ambiguity: No latency SLA) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 199.8499999999997954 Td
+(Suggested Interpretation: Under 60s push) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.431 0.455 0.494 rg
+54. 184.3599999999997863 Td
+(Evidence: "fast alerts") Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 156.2899999999997362 m
+551.2799999999999727 156.2899999999997362 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 140.2899999999997362 Td
+(Missing Technical Requirements \(1\)) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 117.2499999999997726 Td
+([High Impact] Auth & RBAC — Security \(pending\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 101.0499999999997272 Td
+(Role access) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.353 0.376 0.416 rg
+54. 85.5599999999997181 Td
+(Rationale: Security gap) Tj
+ET
+endstream
+endobj
+5 0 obj
+<</Type /Page
+/Parent 1 0 R
+/Resources 2 0 R
+/MediaBox [0 0 595.2799999999999727 841.8899999999999864]
+/Contents 6 0 R
+>>
+endobj
+6 0 obj
+<<
+/Length 3425
+>>
+stream
+1. w
+0.77 0.65 0.4 RG
+0.77 0.65 0.4 RG
+1. w
+44. 783.8899999999999864 m
+551.2799999999999727 783.8899999999999864 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 767.8899999999999864 Td
+(Client Clarification Questions \(1\)) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 744.8500000000000227 Td
+([P0] What sensor hardware?) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.333 0.357 0.396 rg
+54. 728.6499999999999773 Td
+(Stakeholder: Ops VP — Integration) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.157 0.373 0.275 rg
+54. 713.8700000000000045 Td
+(Response: Samsara gateway) Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 686.0900000000000318 m
+551.2799999999999727 686.0900000000000318 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 670.0900000000000318 Td
+(Scope Risk Radar & Mitigations) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 647.0499999999999545 Td
+(Ambiguity Exposure: 65/100 — SLAs undefined) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 630.5599999999999454 Td
+(Scope Creep: 50/100 — ERP phase boundary) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 614.0699999999999363 Td
+(Technical Complexity: 60/100 — IoT ingest) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 597.5799999999999272 Td
+(Timeline Pressure: 75/100 — 8-week peak deadline) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 581.0899999999999181 Td
+(Integration Risk: 70/100 — ELD hardware unknown) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 564.5999999999999091 Td
+(Security & Compliance: 60/100 — Driver photo privacy) Tj
+ET
+BT
+/F2 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+44. 548.1099999999999 Td
+(• Tight 8-week deadline \(Timeline Pressure · Severity: High · Likelihood: High · approved\)) Tj
+ET
+BT
+/F1 9 Tf
+10.3499999999999996 TL
+0.294 0.314 0.353 rg
+54. 532.6199999999998909 Td
+(Mitigation: Defer ERP sync) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.431 0.455 0.494 rg
+54. 517.8399999999999181 Td
+(Evidence: "winter shipping peak in 8 weeks") Tj
+ET
+0.77 0.65 0.4 RG
+1. w
+44. 490.7699999999999818 m
+551.2799999999999727 490.7699999999999818 l
+S
+BT
+/F2 12 Tf
+13.7999999999999989 TL
+0.071 0.078 0.094 rg
+44. 474.7699999999999818 Td
+(Functional Deliverables \(1/3 Completed · 33%\)) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 451.7299999999999613 Td
+([DONE] Telemetry Ingest \(Phase 1: Foundation\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 435.5299999999999727 Td
+(Ingest GPS & temp) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.353 0.376 0.416 rg
+54. 420.0399999999999636 Td
+(Acceptance Criteria: Data < 30s) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 401.9699999999999704 Td
+([OPEN] Dispatch Map \(Phase 2: Core Build\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 385.7699999999999818 Td
+(Live fleet map) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.353 0.376 0.416 rg
+54. 370.2799999999999727 Td
+(Acceptance Criteria: Map loads < 2s) Tj
+ET
+BT
+/F2 10 Tf
+11.5 TL
+0.118 0.133 0.165 rg
+44. 352.2099999999999795 Td
+([OPEN] Client ETA Link \(Phase 3: Launch\)) Tj
+ET
+BT
+/F1 9.5 Tf
+10.9249999999999989 TL
+0.118 0.133 0.165 rg
+54. 336.0099999999999909 Td
+(Public shareable tracking) Tj
+ET
+BT
+/F1 8.5 Tf
+9.7749999999999986 TL
+0.353 0.376 0.416 rg
+54. 320.5199999999999818 Td
+(Acceptance Criteria: Read-only token) Tj
+ET
+endstream
+endobj
+1 0 obj
+<</Type /Pages
+/Kids [3 0 R 5 0 R ]
+/Count 2
+>>
+endobj
+7 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+8 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+9 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+10 0 obj
+<<
+/Type /Font
+/BaseFont /Helvetica-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+11 0 obj
+<<
+/Type /Font
+/BaseFont /Courier
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+12 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+13 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-Oblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+14 0 obj
+<<
+/Type /Font
+/BaseFont /Courier-BoldOblique
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+15 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Roman
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+16 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Bold
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+17 0 obj
+<<
+/Type /Font
+/BaseFont /Times-Italic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+18 0 obj
+<<
+/Type /Font
+/BaseFont /Times-BoldItalic
+/Subtype /Type1
+/Encoding /WinAnsiEncoding
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+19 0 obj
+<<
+/Type /Font
+/BaseFont /ZapfDingbats
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+20 0 obj
+<<
+/Type /Font
+/BaseFont /Symbol
+/Subtype /Type1
+/FirstChar 32
+/LastChar 255
+>>
+endobj
+2 0 obj
+<<
+/ProcSet [/PDF /Text /ImageB /ImageC /ImageI]
+/Font <<
+/F1 7 0 R
+/F2 8 0 R
+/F3 9 0 R
+/F4 10 0 R
+/F5 11 0 R
+/F6 12 0 R
+/F7 13 0 R
+/F8 14 0 R
+/F9 15 0 R
+/F10 16 0 R
+/F11 17 0 R
+/F12 18 0 R
+/F13 19 0 R
+/F14 20 0 R
+>>
+/XObject <<
+>>
+>>
+endobj
+21 0 obj
+<<
+/Producer (jsPDF 4.2.1)
+/CreationDate (D:20261210171219-00'00')
+>>
+endobj
+22 0 obj
+<<
+/Type /Catalog
+/Pages 1 0 R
+/OpenAction [3 0 R /FitH null]
+/PageLayout /OneColumn
+>>
+endobj
+xref
+0 23
+0000000000 65535 f 
+0000009284 00000 n 
+0000011109 00000 n 
+0000000015 00000 n 
+0000000152 00000 n 
+0000005670 00000 n 
+0000005807 00000 n 
+0000009347 00000 n 
+0000009472 00000 n 
+0000009602 00000 n 
+0000009735 00000 n 
+0000009873 00000 n 
+0000009997 00000 n 
+0000010126 00000 n 
+0000010258 00000 n 
+0000010394 00000 n 
+0000010522 00000 n 
+0000010649 00000 n 
+0000010778 00000 n 
+0000010911 00000 n 
+0000011013 00000 n 
+0000011359 00000 n 
+0000011445 00000 n 
+trailer
+<<
+/Size 23
+/Root 22 0 R
+/Info 21 0 R
+/ID [ <8F264CD34FE0FB6FFF8680B82BD858F3> <8F264CD34FE0FB6FFF8680B82BD858F3> ]
+>>
+startxref
+11549
+%%EOF
