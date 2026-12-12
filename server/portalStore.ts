@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { z } from 'zod';
@@ -7,7 +8,9 @@ import { z } from 'zod';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DATA_DIR = path.resolve(__dirname, '..', '.clarivo-data');
+const DATA_DIR = process.env.VERCEL
+  ? path.resolve(os.tmpdir(), 'clarivo-data')
+  : path.resolve(__dirname, '..', '.clarivo-data');
 const STORE_PATH = path.resolve(DATA_DIR, 'portal-sessions.json');
 
 export const CreatePortalSessionSchema = z.object({

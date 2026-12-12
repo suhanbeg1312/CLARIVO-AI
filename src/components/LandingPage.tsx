@@ -48,6 +48,8 @@ const LazyClarivoCore3D = lazy(() =>
 interface LandingPageProps {
   user: User | null;
   projectCount: number;
+  authError?: string | null;
+  onDismissAuthError?: () => void;
   onAnalyzeProject: () => void;
   onOpenWorkspace: () => void;
   onSignIn: () => Promise<void>;
@@ -224,6 +226,8 @@ const FEATURE_GRID_ITEMS = [
 export function LandingPage({
   user,
   projectCount,
+  authError,
+  onDismissAuthError,
   onAnalyzeProject,
   onOpenWorkspace,
   onSignIn,
@@ -485,6 +489,29 @@ export function LandingPage({
       </header>
 
       <main className="relative z-10">
+        {authError && (
+          <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-8">
+            <div
+              role="alert"
+              className="flex items-start justify-between gap-3 rounded-lg border border-[#F15A24]/45 bg-[#171914] px-4 py-3 text-xs leading-relaxed text-[#F4F1E8]"
+            >
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-[#FF7135]" />
+                <span>{authError}</span>
+              </div>
+              {onDismissAuthError && (
+                <button
+                  type="button"
+                  onClick={onDismissAuthError}
+                  aria-label="Dismiss authentication message"
+                  className="rounded p-1 text-[#A5A69B] transition-colors hover:bg-[#20231B] hover:text-[#F4F1E8]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
         {/* SECTION 3: HERO — IMMERSIVE 3D / OBSIDIAN / CITRUS */}
         <section className="relative mx-auto max-w-6xl px-4 pb-20 pt-14 sm:px-8 sm:pt-20 lg:pb-28">
           <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:items-center">

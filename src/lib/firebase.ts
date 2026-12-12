@@ -1,9 +1,13 @@
 import { initializeApp } from 'firebase/app';
 import {
+  browserLocalPersistence,
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
+  setPersistence,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -23,14 +27,122 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore';
-import firebaseConfig from '../../firebase-applet-config.json';
+import firebaseAppletConfig from '../../firebase-applet-config.json';
 import { hydrateLegacyBriefMetadata } from './evidence.ts';
 import { validateAnalysisBrief } from './validation.ts';
 import type { AnalysisBrief, ClarivoProject } from '../types/clarivo.ts';
 
-const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+interface ResolvedFirebaseConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  storageBucket: string;
+  messagingSenderId: string;
+  appId: string;
+  firestoreDatabaseId?: string;
+}
+
+function readClientEnv(key: string): string {
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> })?.env;
+  const val = env?.[key];
+  return typeof val === 'string' ? val.trim() : '';
+}
+
+function resolveFirebaseConfig(): ResolvedFirebaseConfig {
+  const envApiKey = readClientEnv('VITE_FIREBASE_API_KEY');
+  const envAuthDomain = readClientEnv('VITE_FIREBASE_AUTH_DOMAIN');
+  const envProjectId = readClientEnv('VITE_FIREBASE_PROJECT_ID');
+  const envStorageBucket = readClientEnv('VITE_FIREBASE_STORAGE_BUCKET');
+  const envMessagingSenderId = readClientEnv('VITE_FIREBASE_MESSAGING_SENDER_ID');
+  const envAppId = readClientEnv('VITE_FIREBASE_APP_ID');
+  const envDatabaseId = readClientEnv('VITE_FIREBASE_DATABASE_ID');
+
+  const hasCompleteEnvOverride = Boolean(
+    envApiKey && envAuthDomain && envProjectId && envAppId
+  );
+
+  if (hasCompleteEnvOverride) {
+    return {
+      apiKey: envApiKey,
+      authDomain: envAuthDomain,
+      projectId: envProjectId,
+      storageBucket: envStorageBucket || `${envProjectId}.firebasestorage.app`,
+      messagingSenderId: envMessagingSenderId || firebaseAppletConfig.messagingSenderId,
+      appId: envAppId,
+      firestoreDatabaseId: envDatabaseId || firebaseAppletConfig.firestoreDatabaseId,
+    };
+  }
+
+  return {
+    apiKey: firebaseAppletConfig.apiKey,
+    authDomain: firebaseAppletConfig.authDomain,
+    projectId: firebaseAppletConfig.projectId,
+    storageBucket: firebaseAppletConfig.storageBucket,
+    messagingSenderId: firebaseAppletConfig.messagingSenderId,
+    appId: firebaseAppletConfig.appId,
+    firestoreDatabaseId: envDatabaseId || firebaseAppletConfig.firestoreDatabaseId,
+  };
+}
+
+const resolvedFirebaseConfig = resolveFirebaseConfig();
+const app = initializeApp(resolvedFirebaseConfig);
+export const db = resolvedFirebaseConfig.firestoreDatabaseId
+  ? getFirestore(app, resolvedFirebaseConfig.firestoreDatabaseId)
+  : getFirestore(app);
 export const auth = getAuth(app);
+
+let pendingAuthError: string | null = null;
+const authInitPromise: Promise<void> =
+  typeof window !== 'undefined'
+    ? (async () => {
+        try {
+          await setPersistence(auth, browserLocalPersistence);
+        } catch {
+          // Ignore persistence errors in restricted browser contexts.
+        }
+        try {
+          await getRedirectResult(auth);
+        } catch (err) {
+          pendingAuthError = formatFirebaseAuthError(err);
+        }
+      })()
+    : Promise.resolve();
+
+export async function consumePendingAuthError(): Promise<string | null> {
+  await authInitPromise;
+  const msg = pendingAuthError;
+  pendingAuthError = null;
+  return msg;
+}
+
+export function formatFirebaseAuthError(error: unknown): string {
+  const code =
+    typeof error === 'object' && error !== null && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
+  const rawMessage = error instanceof Error ? error.message : String(error || '');
+  const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+
+  if (code === 'auth/unauthorized-domain' || rawMessage.includes('unauthorized-domain')) {
+    return `Domain "${host}" is not authorized in Firebase Authentication. Add "${host}" in Firebase Console -> Authentication -> Settings -> Authorized domains.`;
+  }
+  if (code === 'auth/popup-blocked') {
+    return 'Google sign-in popup was blocked by your browser. Please allow popups for this site and try again.';
+  }
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    return 'Google sign-in was cancelled before completing.';
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return 'Google Sign-In is not enabled in Firebase Authentication -> Sign-in method.';
+  }
+  if (code === 'auth/invalid-api-key') {
+    return 'Firebase API key is invalid or does not match the configured Firebase project.';
+  }
+  if (code === 'auth/network-request-failed') {
+    return 'Network error contacting Google sign-in services. Check your connection and try again.';
+  }
+  return rawMessage || 'Google Sign-In failed. Please try again.';
+}
 
 export enum OperationType {
   CREATE = 'create',
@@ -100,11 +212,26 @@ export function subscribeToAuth(callback: (user: User | null) => void) {
   return onAuthStateChanged(auth, callback);
 }
 
-export async function signInWithGoogle(): Promise<User> {
+export async function signInWithGoogle(): Promise<User | null> {
+  await authInitPromise;
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  const result = await signInWithPopup(auth, provider);
-  return result.user;
+  try {
+    const result = await signInWithPopup(auth, provider);
+    return result.user;
+  } catch (err) {
+    const code =
+      typeof err === 'object' && err !== null && 'code' in err
+        ? String((err as { code?: unknown }).code || '')
+        : '';
+    const isTopLevelWindow =
+      typeof window !== 'undefined' && window.self === window.top;
+    if (code === 'auth/popup-blocked' && isTopLevelWindow) {
+      await signInWithRedirect(auth, provider);
+      return null;
+    }
+    throw new Error(formatFirebaseAuthError(err));
+  }
 }
 
 export async function signOutUser(): Promise<void> {

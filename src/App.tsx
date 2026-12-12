@@ -25,8 +25,10 @@ const BriefWorkspace = lazy(() =>
   }))
 );
 import {
+  consumePendingAuthError,
   deleteProjectFromFirestore,
   fetchUserProjectsFromFirestore,
+  formatFirebaseAuthError,
   saveProjectToFirestore,
   signInWithGoogle,
   signOutUser,
@@ -105,12 +107,18 @@ export default function App() {
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
 
   useEffect(() => {
+    void consumePendingAuthError().then((redirectErr) => {
+      if (redirectErr) {
+        setCloudError(redirectErr);
+        setCloudState('error');
+      }
+    });
+
     const unsubscribe = subscribeToAuth(async (nextUser) => {
       setUser(nextUser);
       if (!nextUser) {
         cloudKnownIdsRef.current = new Set();
         setCloudState('local');
-        setCloudError(null);
         return;
       }
 
@@ -496,11 +504,10 @@ export default function App() {
   const handleSignIn = async (): Promise<boolean> => {
     setCloudError(null);
     try {
-      await signInWithGoogle();
-      return true;
+      const signedInUser = await signInWithGoogle();
+      return Boolean(signedInUser);
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Google Sign-In was cancelled.';
+      const msg = formatFirebaseAuthError(err);
       setCloudError(msg);
       setCloudState('error');
       return false;
@@ -572,7 +579,9 @@ export default function App() {
         </div>
       )}
       {cloudError && (
-        <p className="mt-2 line-clamp-2 text-[11px] text-red-400">{cloudError}</p>
+        <div className="mt-2 rounded border border-red-500/25 bg-red-950/30 p-2 text-[11px] leading-relaxed text-red-300 break-words">
+          {cloudError}
+        </div>
       )}
     </div>
   );
@@ -588,6 +597,8 @@ export default function App() {
         <LandingPage
           user={user}
           projectCount={projects.length}
+          authError={cloudError}
+          onDismissAuthError={() => setCloudError(null)}
           onAnalyzeProject={openNewIntake}
           onOpenWorkspace={openDashboard}
           onSignIn={async () => {
