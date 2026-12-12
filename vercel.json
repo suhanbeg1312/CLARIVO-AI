@@ -21,6 +21,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/portal/:path*",
+      "destination": "/api/router?__clarivo_path=portal/:path*"
+    },
+    {
       "source": "/((?!api/).*)",
       "destination": "/index.html"
     }

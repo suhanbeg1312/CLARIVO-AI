@@ -523,6 +523,12 @@ export function IntakeView({
                   role="alert"
                   className="space-y-2 rounded-xl border border-red-500/35 bg-red-500/10 px-4 py-3 text-sm text-red-200"
                 >
+                  {pipelineState?.failedStage && (
+                    <div className="pl-7 font-mono text-[11px] uppercase tracking-wider text-[#FF963D]">
+                      Failed at Stage {pipelineState.stage}/{pipelineState.total} ·{' '}
+                      {pipelineState.label}
+                    </div>
+                  )}
                   <div className="flex items-start gap-3">
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-400" />
                     <span>{displayError}</span>

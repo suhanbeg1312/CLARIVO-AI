@@ -516,6 +516,13 @@ export default function App() {
         setPipelineState(null);
         setInitialBriefTab('overview');
         setActiveView('brief');
+      } else {
+        setIntakePrefill({
+          rawInput: payload.rawInput,
+          titleHint: payload.projectTitleHint || '',
+          clientHint: payload.clientNameHint || '',
+          targetProjectId: savedProject.id,
+        });
       }
     } catch (err) {
       const parsedErr = formatClientFetchException(err, 'Requirement analysis');
