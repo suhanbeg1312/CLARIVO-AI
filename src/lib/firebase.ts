@@ -116,8 +116,26 @@ function sanitizeFirestoreId(id: string): string {
   return cleaned || `clarivo-${Date.now()}`;
 }
 
+function stripUndefinedDeep<T>(value: T): T {
+  if (Array.isArray(value)) {
+    return value
+      .filter((item) => item !== undefined)
+      .map((item) => stripUndefinedDeep(item)) as unknown as T;
+  }
+  if (value !== null && typeof value === 'object') {
+    const out: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (v !== undefined) {
+        out[k] = stripUndefinedDeep(v);
+      }
+    }
+    return out as T;
+  }
+  return value;
+}
+
 function sanitizeBriefForFirestore(brief: AnalysisBrief): AnalysisBrief {
-  return {
+  const sanitized: AnalysisBrief = {
     projectTitle: brief.projectTitle.slice(0, 200) || 'Untitled Brief',
     clientName: brief.clientName.slice(0, 200) || 'Client',
     executiveSummary: brief.executiveSummary.slice(0, 8000) || 'Summary pending.',
@@ -154,6 +172,7 @@ function sanitizeBriefForFirestore(brief: AnalysisBrief): AnalysisBrief {
     documents: (brief.documents || []).slice(0, 20),
     suggestions: (brief.suggestions || []).slice(0, 30),
   };
+  return stripUndefinedDeep(sanitized);
 }
 
 function timestampToIso(val: unknown): string {

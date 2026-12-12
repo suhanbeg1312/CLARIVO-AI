@@ -252,13 +252,15 @@ export function hydrateLegacyBriefMetadata(
           : 'verified_verbatim';
     }
 
+    const resolvedSourceDoc =
+      req.sourceDocument || findSourceDocumentForQuote(req.evidenceQuote, rawInput);
+
     return {
       ...req,
       reqCode: code,
       evidenceVerified: evidenceVerified ?? evidenceStatus !== 'unverified_needs_review',
       evidenceStatus,
-      sourceDocument:
-        req.sourceDocument || findSourceDocumentForQuote(req.evidenceQuote, rawInput),
+      ...(resolvedSourceDoc ? { sourceDocument: resolvedSourceDoc } : {}),
       classification:
         req.classification ||
         (evidenceStatus === 'verified_verbatim' ? 'Explicit' : 'Inferred'),
@@ -287,13 +289,15 @@ export function hydrateLegacyBriefMetadata(
             : 'paraphrase_matched';
     }
 
+    const resolvedSourceDoc =
+      amb.sourceDocument || findSourceDocumentForQuote(amb.evidenceQuote, rawInput);
+
     return {
       ...amb,
       reqCode: code,
       evidenceVerified: evidenceVerified ?? evidenceStatus !== 'unverified_needs_review',
       evidenceStatus,
-      sourceDocument:
-        amb.sourceDocument || findSourceDocumentForQuote(amb.evidenceQuote, rawInput),
+      ...(resolvedSourceDoc ? { sourceDocument: resolvedSourceDoc } : {}),
       classification: amb.classification || 'Inferred',
       interpretationConfidence:
         amb.interpretationConfidence ||
