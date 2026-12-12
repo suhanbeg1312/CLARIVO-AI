@@ -11,6 +11,11 @@ import {
   Upload,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
+import {
+  fetchWithTimeout,
+  formatClientFetchException,
+  parseApiErrorResponse,
+} from '../lib/apiError.ts';
 import { SAMPLE_REQUESTS } from '../lib/sampleRequests.ts';
 import type { SourceDocumentMeta } from '../types/clarivo.ts';
 
@@ -148,24 +153,28 @@ export function IntakeView({
           base64: await fileToBase64(f),
         }))
       );
-      const res = await fetch('/api/intake/parse-files', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ files: encoded }),
-      });
-      const body = await res.json().catch(() => null);
+      const res = await fetchWithTimeout(
+        '/api/intake/parse-files',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ files: encoded }),
+        },
+        45_000
+      );
       if (!res.ok) {
-        setLocalError(body?.error || 'Failed to extract text from uploaded document.');
+        const parsedErr = await parseApiErrorResponse(res, 'Document parsing');
+        setLocalError(parsedErr.message);
         return;
       }
+      const body = await res.json().catch(() => null);
       const parsed: AttachedDocument[] = Array.isArray(body?.documents)
         ? body.documents
         : [];
       setAttachedDocs((prev) => [...prev, ...parsed].slice(0, 5));
     } catch (err) {
-      setLocalError(
-        err instanceof Error ? err.message : 'Unable to parse selected file(s).'
-      );
+      const parsedErr = formatClientFetchException(err, 'Document parsing');
+      setLocalError(parsedErr.message);
     } finally {
       setIsParsingFiles(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
@@ -174,6 +183,7 @@ export function IntakeView({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (isAnalyzing) return;
     if (combinedInput.trim().length < 20) {
       setLocalError(
         'Please paste or upload at least 20 characters of client correspondence or RFP scope.'

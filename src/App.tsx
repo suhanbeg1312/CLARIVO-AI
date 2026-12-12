@@ -36,6 +36,11 @@ import {
 } from './lib/firebase.ts';
 import { computeLiveReadiness } from './lib/readiness.ts';
 import {
+  fetchWithTimeout,
+  formatClientFetchException,
+  parseApiErrorResponse,
+} from './lib/apiError.ts';
+import {
   loadProjects,
   removeProject,
   saveProjects,
@@ -105,6 +110,7 @@ export default function App() {
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [pipelineState, setPipelineState] = useState<PipelineProgressState | null>(null);
   const [analyzeError, setAnalyzeError] = useState<string | null>(null);
+  const analyzeInFlightRef = useRef(false);
 
   useEffect(() => {
     void consumePendingAuthError().then((redirectErr) => {
@@ -296,15 +302,43 @@ export default function App() {
         label: 'Mapping requirement & technical dependencies...',
         partialProjectId: baseProject.id,
       });
-      const depRes = await fetch('/api/dependencies/suggest', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ brief: workingBrief }),
-      });
-      if (!depRes.ok) {
-        const body = await depRes.json().catch(() => null);
+      try {
+        const depRes = await fetchWithTimeout(
+          '/api/dependencies/suggest',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ brief: workingBrief }),
+          },
+          62_000
+        );
+        if (!depRes.ok) {
+          const parsedErr = await parseApiErrorResponse(depRes, 'Dependency mapping');
+          setAnalyzeError(
+            `${parsedErr.message} Your core extracted brief was saved.`
+          );
+          setPipelineState({
+            stage: 3,
+            total: 5,
+            label: 'Dependency mapping failed',
+            failedStage: 'dependencies',
+            partialProjectId: baseProject.id,
+          });
+          return false;
+        }
+        const depBody = await depRes.json().catch(() => null);
+        if (Array.isArray(depBody?.dependencies)) {
+          workingBrief = { ...workingBrief, dependencies: depBody.dependencies };
+          persistProjectImmediate({
+            ...baseProject,
+            updatedAt: new Date().toISOString(),
+            brief: workingBrief,
+          });
+        }
+      } catch (err) {
+        const parsedErr = formatClientFetchException(err, 'Dependency mapping');
         setAnalyzeError(
-          `Dependency mapping failed (${body?.error || depRes.status}), but your core extracted brief was saved.`
+          `${parsedErr.message} Your core extracted brief was saved.`
         );
         setPipelineState({
           stage: 3,
@@ -314,15 +348,6 @@ export default function App() {
           partialProjectId: baseProject.id,
         });
         return false;
-      }
-      const depBody = await depRes.json().catch(() => null);
-      if (Array.isArray(depBody?.dependencies)) {
-        workingBrief = { ...workingBrief, dependencies: depBody.dependencies };
-        persistProjectImmediate({
-          ...baseProject,
-          updatedAt: new Date().toISOString(),
-          brief: workingBrief,
-        });
       }
     }
 
@@ -338,18 +363,46 @@ export default function App() {
         .filter((r) => r.priority === 'Must-Have')
         .slice(0, 5)
         .map((r) => r.id);
-      const tcRes = await fetch('/api/test-cases/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          brief: workingBrief,
-          requirementIds: mustIds.length > 0 ? mustIds : undefined,
-        }),
-      });
-      if (!tcRes.ok) {
-        const body = await tcRes.json().catch(() => null);
+      try {
+        const tcRes = await fetchWithTimeout(
+          '/api/test-cases/generate',
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              brief: workingBrief,
+              requirementIds: mustIds.length > 0 ? mustIds : undefined,
+            }),
+          },
+          62_000
+        );
+        if (!tcRes.ok) {
+          const parsedErr = await parseApiErrorResponse(tcRes, 'QA test generation');
+          setAnalyzeError(
+            `${parsedErr.message} Your extracted brief and dependencies were saved.`
+          );
+          setPipelineState({
+            stage: 4,
+            total: 5,
+            label: 'QA draft generation failed',
+            failedStage: 'test-cases',
+            partialProjectId: baseProject.id,
+          });
+          return false;
+        }
+        const tcBody = await tcRes.json().catch(() => null);
+        if (Array.isArray(tcBody?.testCases)) {
+          workingBrief = { ...workingBrief, testCases: tcBody.testCases };
+          persistProjectImmediate({
+            ...baseProject,
+            updatedAt: new Date().toISOString(),
+            brief: workingBrief,
+          });
+        }
+      } catch (err) {
+        const parsedErr = formatClientFetchException(err, 'QA test generation');
         setAnalyzeError(
-          `QA test generation failed (${body?.error || tcRes.status}), but your extracted brief and dependencies were saved.`
+          `${parsedErr.message} Your extracted brief and dependencies were saved.`
         );
         setPipelineState({
           stage: 4,
@@ -359,15 +412,6 @@ export default function App() {
           partialProjectId: baseProject.id,
         });
         return false;
-      }
-      const tcBody = await tcRes.json().catch(() => null);
-      if (Array.isArray(tcBody?.testCases)) {
-        workingBrief = { ...workingBrief, testCases: tcBody.testCases };
-        persistProjectImmediate({
-          ...baseProject,
-          updatedAt: new Date().toISOString(),
-          brief: workingBrief,
-        });
       }
     }
 
@@ -385,6 +429,8 @@ export default function App() {
     clientNameHint?: string;
     documents?: SourceDocumentMeta[];
   }) => {
+    if (analyzeInFlightRef.current) return;
+    analyzeInFlightRef.current = true;
     setIsAnalyzing(true);
     setAnalyzeError(null);
     setPipelineState({
@@ -399,29 +445,38 @@ export default function App() {
         total: 5,
         label: 'Extracting requirements, evidence, risks & conflicts...',
       });
-      const response = await fetch('/api/analyze', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          rawInput: payload.rawInput,
-          projectTitleHint: payload.projectTitleHint,
-          clientNameHint: payload.clientNameHint,
-        }),
-      });
-
-      const body = await response.json().catch(() => null);
+      const response = await fetchWithTimeout(
+        '/api/analyze',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            rawInput: payload.rawInput,
+            projectTitleHint: payload.projectTitleHint,
+            clientNameHint: payload.clientNameHint,
+            deferDependencies: true,
+          }),
+        },
+        62_000
+      );
 
       if (!response.ok) {
-        const errMsg =
-          body && typeof body.error === 'string'
-            ? body.error
-            : `Server returned status ${response.status}. Please try again.`;
-        setAnalyzeError(errMsg);
+        const parsedErr = await parseApiErrorResponse(response, 'Requirement analysis');
+        setAnalyzeError(parsedErr.message);
         setPipelineState(null);
         return;
       }
 
-      const validated = validateAnalysisBrief(body?.brief);
+      const body = await response.json().catch(() => null);
+      if (!body || typeof body !== 'object' || !('brief' in body)) {
+        setAnalyzeError(
+          'Analysis server returned an invalid JSON payload (missing brief). Please try again.'
+        );
+        setPipelineState(null);
+        return;
+      }
+
+      const validated = validateAnalysisBrief(body.brief);
       if (!validated.success) {
         setAnalyzeError(validated.error);
         setPipelineState(null);
@@ -433,20 +488,23 @@ export default function App() {
         ? projects.find((p) => p.id === intakePrefill.targetProjectId)
         : undefined;
 
-      const hydratedBrief = hydrateLegacyBriefMetadata(
-        {
-          ...validated.data,
-          documents: payload.documents || validated.data.documents || [],
-        },
-        payload.rawInput
-      );
+      const hasUploadedDocs = Boolean(payload.documents && payload.documents.length > 0);
+      const finalBrief = hasUploadedDocs
+        ? hydrateLegacyBriefMetadata(
+            {
+              ...validated.data,
+              documents: payload.documents || [],
+            },
+            payload.rawInput
+          )
+        : validated.data;
 
       const savedProject: ClarivoProject = {
         id: existingTarget?.id ?? `clarivo-${Date.now()}`,
         rawInput: payload.rawInput,
         createdAt: existingTarget?.createdAt ?? now,
         updatedAt: now,
-        brief: hydratedBrief,
+        brief: finalBrief,
       };
 
       // Immediately persist Stage 2 core brief so downstream failures never discard extracted work
@@ -460,20 +518,20 @@ export default function App() {
         setActiveView('brief');
       }
     } catch (err) {
-      const msg =
-        err instanceof Error
-          ? err.message
-          : 'Network error while connecting to CLARIVO analysis server.';
-      setAnalyzeError(msg);
+      const parsedErr = formatClientFetchException(err, 'Requirement analysis');
+      setAnalyzeError(parsedErr.message);
+      setPipelineState(null);
     } finally {
+      analyzeInFlightRef.current = false;
       setIsAnalyzing(false);
     }
   };
 
   const handleRetryPartialStages = async () => {
-    if (!pipelineState?.partialProjectId) return;
+    if (analyzeInFlightRef.current || !pipelineState?.partialProjectId) return;
     const partial = projects.find((p) => p.id === pipelineState.partialProjectId);
     if (!partial) return;
+    analyzeInFlightRef.current = true;
     setIsAnalyzing(true);
     setAnalyzeError(null);
     try {
@@ -485,6 +543,7 @@ export default function App() {
         setActiveView('brief');
       }
     } finally {
+      analyzeInFlightRef.current = false;
       setIsAnalyzing(false);
     }
   };

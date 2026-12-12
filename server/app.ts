@@ -1,5 +1,7 @@
 import 'dotenv/config';
-import express from 'express';
+import crypto from 'crypto';
+import express, { type Response } from 'express';
+import { performance } from 'perf_hooks';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { z } from 'zod';
 import { groundBriefEvidence, groundConflictsEvidence } from '../src/lib/evidence.ts';
@@ -28,10 +30,17 @@ import {
 
 export const app = express();
 
+const PRIMARY_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-4-hydrogen';
+
 const jsonParser = express.json({ limit: '15mb' });
 app.use((req, res, next) => {
   // Vercel serverless runtime pre-parses application/json request bodies onto req.body.
   if (req.body !== undefined && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    next();
+    return;
+  }
+  if (req.readableEnded) {
     next();
     return;
   }
@@ -46,6 +55,7 @@ const AnalyzeRequestSchema = z.object({
     .max(50000, 'Input exceeds the 50,000 character limit.'),
   projectTitleHint: z.string().trim().max(160).optional(),
   clientNameHint: z.string().trim().max(160).optional(),
+  deferDependencies: z.boolean().optional(),
 });
 
 const ANALYSIS_RESPONSE_SCHEMA = {
@@ -297,6 +307,62 @@ const ANALYSIS_RESPONSE_SCHEMA = {
   ],
 };
 
+const CORE_ANALYSIS_KEYS = [
+  'projectTitle',
+  'clientName',
+  'executiveSummary',
+  'projectObjectives',
+  'targetUsers',
+  'inScope',
+  'outOfScope',
+  'readinessIndex',
+  'readinessVerdict',
+  'readinessRationale',
+  'readinessBreakdown',
+  'confirmedRequirements',
+  'ambiguousRequirements',
+  'missingRequirements',
+  'prioritisedQuestions',
+  'functionalDeliverables',
+] as const;
+
+const RISK_CONFLICT_KEYS = ['riskRadar', 'scopeRisks', 'conflicts'] as const;
+
+const CORE_ANALYSIS_SCHEMA = {
+  type: Type.OBJECT,
+  properties: Object.fromEntries(
+    CORE_ANALYSIS_KEYS.map((key) => [key, ANALYSIS_RESPONSE_SCHEMA.properties[key]])
+  ),
+  required: [...CORE_ANALYSIS_KEYS],
+};
+
+const RISK_CONFLICT_SCHEMA = {
+  type: Type.OBJECT,
+  properties: Object.fromEntries(
+    RISK_CONFLICT_KEYS.map((key) => [key, ANALYSIS_RESPONSE_SCHEMA.properties[key]])
+  ),
+  required: [...RISK_CONFLICT_KEYS],
+};
+
+class DeadlineTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'DeadlineTimeoutError';
+  }
+}
+
+function getRequestBudgetMs(): number {
+  return process.env.VERCEL ? 50_000 : 80_000;
+}
+
+function createRequestId(): string {
+  return crypto.randomBytes(4).toString('hex');
+}
+
+function logTiming(route: string, metrics: Record<string, unknown>) {
+  console.info('[CLARIVO timing]', JSON.stringify({ route, ...metrics }));
+}
+
 export function getAiClient() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -329,10 +395,135 @@ export async function generateWithRetry<T>(fn: () => Promise<T>, maxRetries = 1)
       if (isNonRetryable || attempt === maxRetries) {
         throw error;
       }
-      await new Promise((resolve) => setTimeout(resolve, 600 * Math.pow(2, attempt)));
+      await new Promise((resolve) => setTimeout(resolve, 350 * Math.pow(2, attempt)));
     }
   }
   throw lastError;
+}
+
+interface BudgetCallStats {
+  retries: number;
+  fallbackUsed: boolean;
+  modelUsed: string;
+}
+
+async function runGeminiWithBudget<T>(options: {
+  deadlineAt: number;
+  stageLabel: string;
+  primaryCall: (signal: AbortSignal) => Promise<T>;
+  fallbackCall?: (signal: AbortSignal) => Promise<T>;
+}): Promise<{ result: T; stats: BudgetCallStats }> {
+  const { deadlineAt, stageLabel, primaryCall, fallbackCall } = options;
+  const stats: BudgetCallStats = {
+    retries: 0,
+    fallbackUsed: false,
+    modelUsed: PRIMARY_MODEL,
+  };
+
+  const remainingBeforePrimary = deadlineAt - Date.now();
+  if (remainingBeforePrimary < 3_500) {
+    throw new DeadlineTimeoutError(
+      `Insufficient execution budget before ${stageLabel} (${Math.max(0, remainingBeforePrimary)}ms left).`
+    );
+  }
+
+  const primaryTimeoutMs = Math.min(30_000, Math.max(3_500, remainingBeforePrimary - 1_500));
+
+  try {
+    const result = await primaryCall(AbortSignal.timeout(primaryTimeoutMs));
+    return { result, stats };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isAbort =
+      (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) ||
+      msg.includes('aborted') ||
+      msg.includes('timeout');
+    const isNonRetryable =
+      msg.includes('API_KEY_INVALID') ||
+      msg.includes('PERMISSION_DENIED') ||
+      msg.includes('400') ||
+      msg.includes('403') ||
+      msg.includes('404');
+
+    if (isNonRetryable) {
+      throw err;
+    }
+
+    const remainingAfterFail = deadlineAt - Date.now();
+    const isTransientDemand =
+      msg.includes('503') ||
+      msg.includes('UNAVAILABLE') ||
+      msg.includes('429') ||
+      msg.includes('RESOURCE_EXHAUSTED');
+
+    if (isTransientDemand && fallbackCall && remainingAfterFail >= 16_000) {
+      stats.retries += 1;
+      stats.fallbackUsed = true;
+      stats.modelUsed = FALLBACK_MODEL;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const fallbackTimeoutMs = Math.min(28_000, Math.max(4_000, deadlineAt - Date.now() - 1_500));
+      const result = await fallbackCall(AbortSignal.timeout(fallbackTimeoutMs));
+      return { result, stats };
+    }
+
+    if (!isAbort && remainingAfterFail >= 10_000) {
+      stats.retries += 1;
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const retryTimeoutMs = Math.min(24_000, Math.max(3_500, deadlineAt - Date.now() - 1_500));
+      const result = await primaryCall(AbortSignal.timeout(retryTimeoutMs));
+      return { result, stats };
+    }
+
+    if (isAbort) {
+      throw new DeadlineTimeoutError(
+        `${stageLabel} timed out after ${primaryTimeoutMs}ms waiting for Gemini.`
+      );
+    }
+    throw err;
+  }
+}
+
+function sendGeminiError(res: Response, err: unknown, contextLabel: string): { status: number; code: string } {
+  const message = err instanceof Error ? err.message : 'Unexpected server error';
+  const isTimeout =
+    err instanceof DeadlineTimeoutError ||
+    (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) ||
+    message.toLowerCase().includes('timeout');
+
+  if (isTimeout) {
+    res.status(504).json({
+      code: 'ANALYSIS_TIMEOUT_BUDGET',
+      error: `${contextLabel} exceeded the serverless execution time budget. Please retry or split very large documents.`,
+    });
+    return { status: 504, code: 'ANALYSIS_TIMEOUT_BUDGET' };
+  }
+  if (message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED')) {
+    res.status(403).json({
+      code: 'GEMINI_AUTH_ERROR',
+      error: 'Gemini API key was rejected. Verify GEMINI_API_KEY in server environment variables.',
+    });
+    return { status: 403, code: 'GEMINI_AUTH_ERROR' };
+  }
+  if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
+    res.status(429).json({
+      code: 'RATE_LIMITED',
+      error: 'Gemini API rate limit reached. Please wait a moment and try again.',
+    });
+    return { status: 429, code: 'RATE_LIMITED' };
+  }
+  if (message.includes('503') || message.includes('UNAVAILABLE')) {
+    res.status(503).json({
+      code: 'GEMINI_UNAVAILABLE',
+      error: 'Gemini AI service is temporarily experiencing high demand. Please retry in a few seconds.',
+    });
+    return { status: 503, code: 'GEMINI_UNAVAILABLE' };
+  }
+
+  res.status(500).json({
+    code: 'INTERNAL_ERROR',
+    error: `${contextLabel} failed: ${message}`,
+  });
+  return { status: 500, code: 'INTERNAL_ERROR' };
 }
 
 app.get('/api/health', (_req, res) => {
@@ -341,13 +532,26 @@ app.get('/api/health', (_req, res) => {
     service: 'clarivo-api',
     geminiConfigured: Boolean(getAiClient()),
     runtime: process.env.VERCEL ? 'vercel-serverless' : 'express-server',
+    primaryModel: PRIMARY_MODEL,
+    fallbackModel: FALLBACK_MODEL,
   });
 });
 
 app.post('/api/analyze', async (req, res) => {
+  const reqId = createRequestId();
+  const tReqStart = performance.now();
+  const deadlineAt = Date.now() + getRequestBudgetMs();
+
   const parsedBody = AnalyzeRequestSchema.safeParse(req.body);
   if (!parsedBody.success) {
+    logTiming('/api/analyze', {
+      reqId,
+      status: 400,
+      code: 'VALIDATION_ERROR',
+      totalMs: Math.round(performance.now() - tReqStart),
+    });
     res.status(400).json({
+      code: 'VALIDATION_ERROR',
       error: parsedBody.error.issues[0]?.message || 'Invalid request payload.',
     });
     return;
@@ -355,33 +559,45 @@ app.post('/api/analyze', async (req, res) => {
 
   const ai = getAiClient();
   if (!ai) {
+    logTiming('/api/analyze', {
+      reqId,
+      status: 503,
+      code: 'MISSING_GEMINI_KEY',
+      totalMs: Math.round(performance.now() - tReqStart),
+    });
     res.status(503).json({
+      code: 'MISSING_GEMINI_KEY',
       error:
         'Gemini API key is not configured on the server. Please set GEMINI_API_KEY in your environment variables.',
     });
     return;
   }
 
-  const { rawInput, projectTitleHint, clientNameHint } = parsedBody.data;
+  const { rawInput, projectTitleHint, clientNameHint, deferDependencies = false } = parsedBody.data;
 
-  const systemInstruction = [
+  const coreSystemInstruction = [
     'You are CLARIVO, a principal software solutions architect and requirement intelligence analyst.',
-    'Your task is to transform raw, often vague client emails, Slack messages, or project requests into a rigorous, evidence-backed, editable engineering & product brief.',
+    'Transform raw client emails, Slack dumps, or specs into a rigorous, evidence-backed engineering & product brief.',
+    'Conciseness & output discipline:',
+    '- Keep every summary, description, rationale, ambiguityReason, suggestedInterpretation, and acceptanceCriteria crisp (1 concise sentence, <= 25 words).',
+    '- Extract 4-7 confirmedRequirements (IDs req-1..req-N), 2-4 ambiguousRequirements (IDs amb-1..amb-N), 3-5 missingRequirements, 4-6 prioritisedQuestions (P0/P1/P2), and 3-4 functionalDeliverables across Phase 1: Foundation, Phase 2: Core Build, and Phase 3: Launch.',
     'Strict evidence rules:',
-    '- Every confirmed requirement, ambiguous requirement, and scope risk MUST include an exact, verbatim evidenceQuote copied directly from the client input.',
-    '- Do NOT invent client promises that do not exist in the input. Any critical gap not stated by the client belongs in missingRequirements.',
-    '- Ambiguous requirements must highlight vague adjectives ("fast", "modern", "scalable", "AI-powered", "simple", "soon", "seamless"), contradictory expectations, or unquantified metrics.',
-    '- Missing requirements must uncover omitted non-functional, security, auth, data migration, integration, hosting, compliance, or edge-case specifications.',
-    '- Prioritised questions must be sharp, non-generic discovery questions ranked P0 (blocking scope/architecture), P1 (needed before sprint 1), or P2 (detail refinement).',
-    '- Include 3-5 concrete projectObjectives summarizing measurable client goals.',
-    '- Functional deliverables must include at least 3 concrete, verifiable build milestones across Phase 1: Foundation, Phase 2: Core Build, and Phase 3: Launch, with clear acceptanceCriteria and completed initialized to false.',
+    '- Every confirmedRequirement and ambiguousRequirement MUST include an exact verbatim evidenceQuote copied directly from the client input.',
+    '- Do NOT invent client promises. Omitted security, auth, NFRs, data migration, integrations, compliance, or edge cases belong in missingRequirements.',
+    '- Ambiguous requirements highlight vague adjectives ("fast", "modern", "scalable", "AI-powered", "seamless", "soon") or unquantified metrics.',
+    '- Include 3-5 measurable projectObjectives.',
+    '- Set classification to "Explicit" or "Inferred", interpretationConfidence to "High", "Medium", or "Low", all status fields to "pending", and completed to false.',
+    '- Calibrate readinessIndex (0-100) honestly.',
+  ].join('\n');
+
+  const riskConflictSystemInstruction = [
+    'You are CLARIVO Risk & Conflict Intelligence.',
+    'Analyze the client request to score scope risks and detect genuine contradictions.',
+    'Rules:',
+    '- Keep summaries, mitigations, and explanations concise (1 crisp sentence, <= 25 words).',
     '- riskRadar MUST contain exactly 6 axes: "Ambiguity Exposure", "Scope Creep", "Technical Complexity", "Timeline Pressure", "Integration Risk", and "Security & Compliance", each scored 0-100.',
-    '- Set classification to "Explicit" only when directly stated, or "Inferred" when implied by context.',
-    '- Set interpretationConfidence ("High", "Medium", or "Low") honestly based on how unambiguous the quote is.',
-    '- Detect genuine contradictions or tensions in conflicts[]. Do NOT flag normal feature variety as a conflict. Only include real logical conflicts (and set coexistencePossible: true if conditional scoping could allow both). Each conflict must cite exact quoteA and quoteB from the input and set resolutionStatus to "unresolved".',
-    '- Identify 3-8 meaningful technical/functional relationships in dependencies[] linking confirmed/ambiguous requirement IDs (sourceId) to prerequisite requirement IDs or technical component nodes (targetId + targetLabel).',
-    '- Set all item status fields to "pending".',
-    '- Calibrate readinessIndex (0-100) honestly: vague 1-paragraph emails usually score 25-55; detailed specs score 65-88.',
+    '- Extract 3-5 scopeRisks with exact verbatim evidenceQuote from the client input and status "pending".',
+    '- Detect genuine contradictions or competing constraints in conflicts[] (cite exact verbatim quoteA and quoteB, set coexistencePossible appropriately, set resolutionStatus to "unresolved"). Return [] if no credible contradiction exists.',
   ].join('\n');
 
   const userPrompt = [
@@ -394,100 +610,220 @@ app.post('/api/analyze', async (req, res) => {
     .filter(Boolean)
     .join('\n');
 
-  const runAnalysisCall = async () => {
-    try {
-      return await generateWithRetry(() =>
-        ai.models.generateContent({
-          model: 'gemini-4-hydrogen',
-          contents: userPrompt,
-          config: {
-            systemInstruction,
-            responseMimeType: 'application/json',
-            responseSchema: ANALYSIS_RESPONSE_SCHEMA,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-          },
-        })
-      );
-    } catch (primaryErr) {
-      const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-      const isTransientDemand =
-        msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('429');
-      if (!isTransientDemand) {
-        throw primaryErr;
-      }
-      return await generateWithRetry(
-        () =>
-          ai.models.generateContent({
-            model: 'gemini-3.5-flash-lite',
-            contents: userPrompt,
-            config: {
-              systemInstruction,
-              responseMimeType: 'application/json',
-              responseSchema: ANALYSIS_RESPONSE_SCHEMA,
-            },
-          }),
-        2
-      );
-    }
-  };
-
   try {
-    const response = await runAnalysisCall();
+    const tGeminiStart = performance.now();
+    const [coreOutcome, riskOutcome] = await Promise.all([
+      (async () => {
+        const t0 = performance.now();
+        const out = await runGeminiWithBudget({
+          deadlineAt,
+          stageLabel: 'Core brief extraction',
+          primaryCall: (abortSignal) =>
+            ai.models.generateContent({
+              model: PRIMARY_MODEL,
+              contents: userPrompt,
+              config: {
+                systemInstruction: coreSystemInstruction,
+                responseMimeType: 'application/json',
+                responseSchema: CORE_ANALYSIS_SCHEMA,
+                abortSignal,
+              },
+            }),
+          fallbackCall: (abortSignal) =>
+            ai.models.generateContent({
+              model: FALLBACK_MODEL,
+              contents: userPrompt,
+              config: {
+                systemInstruction: coreSystemInstruction,
+                responseMimeType: 'application/json',
+                responseSchema: CORE_ANALYSIS_SCHEMA,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal,
+              },
+            }),
+        });
+        return { ...out, elapsedMs: Math.round(performance.now() - t0) };
+      })(),
+      (async () => {
+        const t0 = performance.now();
+        const out = await runGeminiWithBudget({
+          deadlineAt,
+          stageLabel: 'Risk & conflict intelligence',
+          primaryCall: (abortSignal) =>
+            ai.models.generateContent({
+              model: PRIMARY_MODEL,
+              contents: userPrompt,
+              config: {
+                systemInstruction: riskConflictSystemInstruction,
+                responseMimeType: 'application/json',
+                responseSchema: RISK_CONFLICT_SCHEMA,
+                abortSignal,
+              },
+            }),
+          fallbackCall: (abortSignal) =>
+            ai.models.generateContent({
+              model: FALLBACK_MODEL,
+              contents: userPrompt,
+              config: {
+                systemInstruction: riskConflictSystemInstruction,
+                responseMimeType: 'application/json',
+                responseSchema: RISK_CONFLICT_SCHEMA,
+                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+                abortSignal,
+              },
+            }),
+        });
+        return { ...out, elapsedMs: Math.round(performance.now() - t0) };
+      })(),
+    ]);
+    const geminiParallelMs = Math.round(performance.now() - tGeminiStart);
 
-    const rawText = (response.text ?? '').trim();
-    if (!rawText) {
+    const coreText = (coreOutcome.result.text ?? '').trim();
+    const riskText = (riskOutcome.result.text ?? '').trim();
+    if (!coreText || !riskText) {
+      logTiming('/api/analyze', {
+        reqId,
+        chars: rawInput.length,
+        geminiParallelMs,
+        status: 502,
+        code: 'INVALID_AI_RESPONSE',
+        totalMs: Math.round(performance.now() - tReqStart),
+      });
       res.status(502).json({
+        code: 'INVALID_AI_RESPONSE',
         error: 'Gemini returned an empty response. Please try analyzing again.',
       });
       return;
     }
 
-    let parsedJson: unknown;
+    let coreJson: Record<string, unknown>;
+    let riskJson: Record<string, unknown>;
     try {
-      parsedJson = JSON.parse(rawText);
+      coreJson = JSON.parse(coreText) as Record<string, unknown>;
+      riskJson = JSON.parse(riskText) as Record<string, unknown>;
     } catch {
+      logTiming('/api/analyze', {
+        reqId,
+        chars: rawInput.length,
+        geminiParallelMs,
+        status: 502,
+        code: 'INVALID_AI_RESPONSE',
+        totalMs: Math.round(performance.now() - tReqStart),
+      });
       res.status(502).json({
+        code: 'INVALID_AI_RESPONSE',
         error: 'AI returned malformed JSON output. Please retry the analysis.',
       });
       return;
     }
 
-    const validated = validateAnalysisBrief(parsedJson);
+    let dependenciesList: unknown[] = [];
+    let geminiDepsMs = 0;
+    let depsRetries = 0;
+
+    if (!deferDependencies && deadlineAt - Date.now() >= 7_000) {
+      const confirmedArr = Array.isArray(coreJson.confirmedRequirements)
+        ? (coreJson.confirmedRequirements as { id?: string; title?: string; category?: string }[])
+        : [];
+      const ambiguousArr = Array.isArray(coreJson.ambiguousRequirements)
+        ? (coreJson.ambiguousRequirements as { id?: string; title?: string }[])
+        : [];
+      const catalog = [
+        ...confirmedArr.map((r) => `- ${r.id}: ${r.title} [${r.category || 'General'}]`),
+        ...ambiguousArr.map((a) => `- ${a.id}: ${a.title} [Ambiguous]`),
+      ].join('\n');
+
+      if (catalog) {
+        try {
+          const tDep0 = performance.now();
+          const depOutcome = await runGeminiWithBudget({
+            deadlineAt,
+            stageLabel: 'Dependency identification',
+            primaryCall: (abortSignal) =>
+              ai.models.generateContent({
+                model: PRIMARY_MODEL,
+                contents: `Requirements:\n${catalog}`,
+                config: {
+                  systemInstruction:
+                    'Map 3-6 key directional dependencies using exact requirement IDs from the list for sourceId and either another requirement ID or component ID (e.g. comp-auth, comp-payments, comp-erp-sync with targetLabel). Keep reason to 1 crisp sentence.',
+                  responseMimeType: 'application/json',
+                  responseSchema: DEPENDENCIES_ONLY_SCHEMA,
+                  abortSignal,
+                },
+              }),
+          });
+          geminiDepsMs = Math.round(performance.now() - tDep0);
+          depsRetries = depOutcome.stats.retries;
+          const depRaw = (depOutcome.result.text ?? '').trim();
+          const depParsed = depRaw ? (JSON.parse(depRaw) as { dependencies?: unknown[] }) : null;
+          if (Array.isArray(depParsed?.dependencies)) {
+            dependenciesList = depParsed.dependencies;
+          }
+        } catch {
+          // Non-fatal: Stage 3 / Dependencies panel can generate dependencies cleanly without failing core analysis.
+          dependenciesList = [];
+        }
+      }
+    }
+
+    const mergedCandidate = {
+      ...coreJson,
+      ...riskJson,
+      dependencies: dependenciesList,
+    };
+
+    const tValStart = performance.now();
+    const validated = validateAnalysisBrief(mergedCandidate);
+    const validateMs = Math.round(performance.now() - tValStart);
     if (!validated.success) {
+      logTiming('/api/analyze', {
+        reqId,
+        chars: rawInput.length,
+        geminiParallelMs,
+        geminiDepsMs,
+        validateMs,
+        status: 502,
+        code: 'INVALID_AI_RESPONSE',
+        totalMs: Math.round(performance.now() - tReqStart),
+      });
       res.status(502).json({
+        code: 'INVALID_AI_RESPONSE',
         error: validated.error,
       });
       return;
     }
 
+    const tGroundStart = performance.now();
     const groundedBrief = groundBriefEvidence(validated.data, rawInput);
+    const groundMs = Math.round(performance.now() - tGroundStart);
+
+    logTiming('/api/analyze', {
+      reqId,
+      chars: rawInput.length,
+      deferDependencies,
+      coreModel: coreOutcome.stats.modelUsed,
+      riskModel: riskOutcome.stats.modelUsed,
+      geminiCoreMs: coreOutcome.elapsedMs,
+      geminiRiskMs: riskOutcome.elapsedMs,
+      geminiParallelMs,
+      geminiDepsMs,
+      retries: coreOutcome.stats.retries + riskOutcome.stats.retries + depsRetries,
+      fallbackUsed: coreOutcome.stats.fallbackUsed || riskOutcome.stats.fallbackUsed,
+      validateMs,
+      groundMs,
+      totalMs: Math.round(performance.now() - tReqStart),
+      status: 200,
+    });
+
     res.json({ brief: groundedBrief });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    console.error('[CLARIVO /api/analyze error]:', message);
-
-    if (message.includes('API_KEY_INVALID') || message.includes('PERMISSION_DENIED')) {
-      res.status(403).json({
-        error:
-          'Gemini API key was rejected. Please verify GEMINI_API_KEY in server environment variables.',
-      });
-      return;
-    }
-    if (message.includes('RESOURCE_EXHAUSTED') || message.includes('429')) {
-      res.status(429).json({
-        error: 'Gemini API rate limit reached. Please wait a moment and try again.',
-      });
-      return;
-    }
-    if (message.includes('503') || message.includes('UNAVAILABLE')) {
-      res.status(503).json({
-        error: 'Gemini service is temporarily experiencing high demand. Please retry in a few seconds.',
-      });
-      return;
-    }
-
-    res.status(500).json({
-      error: `Requirement analysis failed: ${message}`,
+    const errInfo = sendGeminiError(res, err, 'Requirement analysis');
+    logTiming('/api/analyze', {
+      reqId,
+      chars: rawInput.length,
+      status: errInfo.status,
+      code: errInfo.code,
+      totalMs: Math.round(performance.now() - tReqStart),
     });
   }
 });
@@ -548,39 +884,61 @@ app.post('/api/conflicts/detect', async (req, res) => {
     '--- END ORIGINAL CLIENT INPUT ---',
   ].join('\n');
 
+  const deadlineAt = Date.now() + getRequestBudgetMs();
+  const tStart = performance.now();
+
   try {
-    const response = await generateWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: CONFLICTS_ONLY_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      })
-    );
+    const { result: response, stats } = await runGeminiWithBudget({
+      deadlineAt,
+      stageLabel: 'Conflict detection',
+      primaryCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: PRIMARY_MODEL,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: CONFLICTS_ONLY_SCHEMA,
+            abortSignal,
+          },
+        }),
+      fallbackCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: FALLBACK_MODEL,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: CONFLICTS_ONLY_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal,
+          },
+        }),
+    });
 
     const rawText = (response.text ?? '').trim();
     if (!rawText) {
-      res.status(502).json({ error: 'Gemini returned an empty conflict response.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Gemini returned an empty conflict response.' });
       return;
     }
 
     const parsedJson = JSON.parse(rawText) as { conflicts?: unknown };
     const validatedConflicts = z.array(BriefConflictSchema).safeParse(parsedJson?.conflicts ?? []);
     if (!validatedConflicts.success) {
-      res.status(502).json({ error: 'Conflict scan output failed structural validation.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Conflict scan output failed structural validation.' });
       return;
     }
 
     const grounded = groundConflictsEvidence(validatedConflicts.data, rawInput);
+    logTiming('/api/conflicts/detect', {
+      model: stats.modelUsed,
+      retries: stats.retries,
+      totalMs: Math.round(performance.now() - tStart),
+      status: 200,
+    });
     res.json({ conflicts: grounded });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    console.error('[CLARIVO /api/conflicts/detect error]:', message);
-    res.status(500).json({ error: `Conflict detection failed: ${message}` });
+    sendGeminiError(res, err, 'Conflict detection');
   }
 });
 
@@ -733,23 +1091,41 @@ app.post('/api/change-impact', async (req, res) => {
     proposedChange,
   ].join('\n');
 
+  const deadlineAt = Date.now() + getRequestBudgetMs();
+  const tStart = performance.now();
+
   try {
-    const response = await generateWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: CHANGE_IMPACT_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      })
-    );
+    const { result: response, stats } = await runGeminiWithBudget({
+      deadlineAt,
+      stageLabel: 'Change impact analysis',
+      primaryCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: PRIMARY_MODEL,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: CHANGE_IMPACT_SCHEMA,
+            abortSignal,
+          },
+        }),
+      fallbackCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: FALLBACK_MODEL,
+          contents: prompt,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: CHANGE_IMPACT_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal,
+          },
+        }),
+    });
 
     const rawText = (response.text ?? '').trim();
     if (!rawText) {
-      res.status(502).json({ error: 'Gemini returned an empty change impact response.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Gemini returned an empty change impact response.' });
       return;
     }
 
@@ -765,15 +1141,19 @@ app.post('/api/change-impact', async (req, res) => {
 
     const validated = ScopeChangeProposalSchema.safeParse(candidate);
     if (!validated.success) {
-      res.status(502).json({ error: 'Change impact analysis failed structural validation.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Change impact analysis failed structural validation.' });
       return;
     }
 
+    logTiming('/api/change-impact', {
+      model: stats.modelUsed,
+      retries: stats.retries,
+      totalMs: Math.round(performance.now() - tStart),
+      status: 200,
+    });
     res.json({ proposal: validated.data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    console.error('[CLARIVO /api/change-impact error]:', message);
-    res.status(500).json({ error: `Change impact analysis failed: ${message}` });
+    sendGeminiError(res, err, 'Change impact analysis');
   }
 });
 
@@ -827,23 +1207,41 @@ app.post('/api/dependencies/suggest', async (req, res) => {
     'Use relationType: "requires", "blocks", "conflicts_with", or "relates_to".',
   ].join('\n');
 
+  const deadlineAt = Date.now() + getRequestBudgetMs();
+  const tStart = performance.now();
+
   try {
-    const response = await generateWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Project: ${brief.projectTitle}\nRequirements:\n${catalog}`,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: DEPENDENCIES_ONLY_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      })
-    );
+    const { result: response, stats } = await runGeminiWithBudget({
+      deadlineAt,
+      stageLabel: 'Dependency mapping',
+      primaryCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: PRIMARY_MODEL,
+          contents: `Project: ${brief.projectTitle}\nRequirements:\n${catalog}`,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: DEPENDENCIES_ONLY_SCHEMA,
+            abortSignal,
+          },
+        }),
+      fallbackCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: FALLBACK_MODEL,
+          contents: `Project: ${brief.projectTitle}\nRequirements:\n${catalog}`,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: DEPENDENCIES_ONLY_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal,
+          },
+        }),
+    });
 
     const rawText = (response.text ?? '').trim();
     if (!rawText) {
-      res.status(502).json({ error: 'Gemini returned an empty dependency response.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Gemini returned an empty dependency response.' });
       return;
     }
 
@@ -852,15 +1250,19 @@ app.post('/api/dependencies/suggest', async (req, res) => {
       .array(RequirementDependencySchema)
       .safeParse(parsedJson?.dependencies ?? []);
     if (!validated.success) {
-      res.status(502).json({ error: 'Dependency mapping failed structural validation.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Dependency mapping failed structural validation.' });
       return;
     }
 
+    logTiming('/api/dependencies/suggest', {
+      model: stats.modelUsed,
+      retries: stats.retries,
+      totalMs: Math.round(performance.now() - tStart),
+      status: 200,
+    });
     res.json({ dependencies: validated.data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    console.error('[CLARIVO /api/dependencies/suggest error]:', message);
-    res.status(500).json({ error: `Dependency mapping failed: ${message}` });
+    sendGeminiError(res, err, 'Dependency mapping');
   }
 });
 
@@ -976,23 +1378,41 @@ app.post('/api/test-cases/generate', async (req, res) => {
     '- Keep preconditions, steps, acceptanceCriteria, and expectedResult concrete and verifiable.',
   ].join('\n');
 
+  const deadlineAt = Date.now() + getRequestBudgetMs();
+  const tStart = performance.now();
+
   try {
-    const response = await generateWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: `Project: ${brief.projectTitle} (${brief.clientName})\nTarget Requirements:\n${reqPromptList}`,
-        config: {
-          systemInstruction,
-          responseMimeType: 'application/json',
-          responseSchema: TEST_CASES_RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      })
-    );
+    const { result: response, stats } = await runGeminiWithBudget({
+      deadlineAt,
+      stageLabel: 'Test case generation',
+      primaryCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: PRIMARY_MODEL,
+          contents: `Project: ${brief.projectTitle} (${brief.clientName})\nTarget Requirements:\n${reqPromptList}`,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: TEST_CASES_RESPONSE_SCHEMA,
+            abortSignal,
+          },
+        }),
+      fallbackCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: FALLBACK_MODEL,
+          contents: `Project: ${brief.projectTitle} (${brief.clientName})\nTarget Requirements:\n${reqPromptList}`,
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: TEST_CASES_RESPONSE_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal,
+          },
+        }),
+    });
 
     const rawText = (response.text ?? '').trim();
     if (!rawText) {
-      res.status(502).json({ error: 'Gemini returned an empty test case response.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Gemini returned an empty test case response.' });
       return;
     }
 
@@ -1009,15 +1429,19 @@ app.post('/api/test-cases/generate', async (req, res) => {
 
     const validated = z.array(GeneratedTestCaseSchema).safeParse(hydrated);
     if (!validated.success) {
-      res.status(502).json({ error: 'Generated test cases failed structural validation.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Generated test cases failed structural validation.' });
       return;
     }
 
+    logTiming('/api/test-cases/generate', {
+      model: stats.modelUsed,
+      retries: stats.retries,
+      totalMs: Math.round(performance.now() - tStart),
+      status: 200,
+    });
     res.json({ testCases: validated.data });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    console.error('[CLARIVO /api/test-cases/generate error]:', message);
-    res.status(500).json({ error: `Test case generation failed: ${message}` });
+    sendGeminiError(res, err, 'Test case generation');
   }
 });
 
@@ -1228,36 +1652,65 @@ app.post('/api/questions/reevaluate', async (req, res) => {
     ...(brief.conflicts || []).map((c) => `- ${c.id}: ${c.title} (${c.resolutionStatus})`),
   ].join('\n');
 
+  const deadlineAt = Date.now() + getRequestBudgetMs();
+  const tStart = performance.now();
+
   try {
-    const response = await generateWithRetry(() =>
-      ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: [
-          `Question (${question.priority}, ${question.targetStakeholder}): ${question.question}`,
-          `Context: ${question.context}`,
-          `New Client Answer: ${answerText}`,
-          contextCatalog,
-        ].join('\n\n'),
-        config: {
-          systemInstruction:
-            'You are CLARIVO Clarification Impact Analyzer. Map the client answer to exact relatedRequirementIds, add helpful clarification notes for matching ambiguities or risk mitigations, and identify any conflict IDs this answer resolves. Do not fabricate IDs outside the catalog.',
-          responseMimeType: 'application/json',
-          responseSchema: QUESTION_REEVAL_RESPONSE_SCHEMA,
-          thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-        },
-      })
-    );
+    const { result: response, stats } = await runGeminiWithBudget({
+      deadlineAt,
+      stageLabel: 'Question re-evaluation',
+      primaryCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: PRIMARY_MODEL,
+          contents: [
+            `Question (${question.priority}, ${question.targetStakeholder}): ${question.question}`,
+            `Context: ${question.context}`,
+            `New Client Answer: ${answerText}`,
+            contextCatalog,
+          ].join('\n\n'),
+          config: {
+            systemInstruction:
+              'You are CLARIVO Clarification Impact Analyzer. Map the client answer to exact relatedRequirementIds, add helpful clarification notes for matching ambiguities or risk mitigations, and identify any conflict IDs this answer resolves. Do not fabricate IDs outside the catalog.',
+            responseMimeType: 'application/json',
+            responseSchema: QUESTION_REEVAL_RESPONSE_SCHEMA,
+            abortSignal,
+          },
+        }),
+      fallbackCall: (abortSignal) =>
+        ai.models.generateContent({
+          model: FALLBACK_MODEL,
+          contents: [
+            `Question (${question.priority}, ${question.targetStakeholder}): ${question.question}`,
+            `Context: ${question.context}`,
+            `New Client Answer: ${answerText}`,
+            contextCatalog,
+          ].join('\n\n'),
+          config: {
+            systemInstruction:
+              'You are CLARIVO Clarification Impact Analyzer. Map the client answer to exact relatedRequirementIds, add helpful clarification notes for matching ambiguities or risk mitigations, and identify any conflict IDs this answer resolves. Do not fabricate IDs outside the catalog.',
+            responseMimeType: 'application/json',
+            responseSchema: QUESTION_REEVAL_RESPONSE_SCHEMA,
+            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            abortSignal,
+          },
+        }),
+    });
 
     const rawText = (response.text ?? '').trim();
     if (!rawText) {
-      res.status(502).json({ error: 'Gemini returned an empty re-evaluation response.' });
+      res.status(502).json({ code: 'INVALID_AI_RESPONSE', error: 'Gemini returned an empty re-evaluation response.' });
       return;
     }
 
     const json = JSON.parse(rawText);
+    logTiming('/api/questions/reevaluate', {
+      model: stats.modelUsed,
+      retries: stats.retries,
+      totalMs: Math.round(performance.now() - tStart),
+      status: 200,
+    });
     res.json({ evaluation: json });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Unexpected server error';
-    res.status(500).json({ error: `Question re-evaluation failed: ${message}` });
+    sendGeminiError(res, err, 'Question re-evaluation');
   }
 });
