@@ -191,6 +191,589 @@ function normalizeForMatch(text: string): string {
     .trim();
 }
 
+const NUMBER_WORD_MAP: Record<string, string> = {
+  zero: '0',
+  one: '1',
+  two: '2',
+  three: '3',
+  four: '4',
+  five: '5',
+  six: '6',
+  seven: '7',
+  eight: '8',
+  nine: '9',
+  ten: '10',
+  eleven: '11',
+  twelve: '12',
+};
+
+const STOPWORD_TOKENS = new Set([
+  'a',
+  'an',
+  'the',
+  'their',
+  'his',
+  'her',
+  'its',
+  'our',
+  'your',
+  'my',
+  'this',
+  'that',
+  'these',
+  'those',
+  'they',
+  'them',
+  'we',
+  'you',
+  'it',
+  'who',
+  'which',
+  'whom',
+  'whose',
+  'is',
+  'are',
+  'was',
+  'were',
+  'be',
+  'been',
+  'being',
+  'am',
+  'do',
+  'does',
+  'did',
+  'have',
+  'has',
+  'had',
+  'to',
+  'of',
+  'in',
+  'for',
+  'with',
+  'by',
+  'on',
+  'at',
+  'from',
+  'as',
+  'into',
+  'through',
+  'via',
+  'using',
+  'use',
+  'either',
+  'also',
+  'so',
+  'such',
+  'there',
+  'or',
+  'and',
+  'format',
+]);
+
+const POLARITY_TOKENS = new Set([
+  'not',
+  'no',
+  'never',
+  'none',
+  'neither',
+  'nor',
+  'without',
+  'cannot',
+  'cant',
+  'dont',
+  'doesnt',
+  'didnt',
+  'wont',
+  'wouldnt',
+  'shouldnt',
+  'couldnt',
+  'mustnt',
+  'isnt',
+  'arent',
+  'exclude',
+  'excluding',
+  'except',
+  'unless',
+  'prohibit',
+  'prohibited',
+  'forbid',
+  'forbidden',
+  'disallow',
+  'disallowed',
+]);
+
+const RESTRICTION_TOKENS = new Set([
+  'only',
+  'solely',
+  'exclusively',
+  'strictly',
+  'merely',
+  'always',
+  'never',
+  'every',
+  'mandatory',
+  'must',
+  'shall',
+  'require',
+  'required',
+  'optional',
+  'optionally',
+]);
+
+const QUANTIFIER_TEMPORAL_TOKENS = new Set([
+  'hundred',
+  'thousand',
+  'million',
+  'billion',
+  'first',
+  'second',
+  'third',
+  'once',
+  'twice',
+  'half',
+  'double',
+  'triple',
+  'percent',
+  'percentage',
+  'sec',
+  'ms',
+  'millisecond',
+  'min',
+  'minute',
+  'hr',
+  'hour',
+  'day',
+  'week',
+  'weekend',
+  'weekday',
+  'month',
+  'year',
+  'quarter',
+  'daily',
+  'weekly',
+  'monthly',
+  'yearly',
+  'annually',
+  'hourly',
+  'nightly',
+  'overnight',
+  'monday',
+  'tuesday',
+  'wednesday',
+  'thursday',
+  'friday',
+  'saturday',
+  'sunday',
+  'morning',
+  'afternoon',
+  'evening',
+  'night',
+  'holiday',
+  'kb',
+  'mb',
+  'gb',
+  'tb',
+  'bps',
+  'kbps',
+  'mbps',
+  'rps',
+  'qps',
+  'sla',
+  'uptime',
+  'under',
+  'over',
+  'above',
+  'below',
+  'less',
+  'more',
+  'fewer',
+  'greater',
+  'exceed',
+  'exceeding',
+  'minimum',
+  'maximum',
+  'least',
+  'most',
+  'within',
+  'before',
+  'after',
+  'until',
+  'during',
+  'between',
+  'limit',
+  'limited',
+  'cap',
+  'capped',
+  'threshold',
+  'instant',
+  'immediately',
+  'unlimited',
+  'simultaneous',
+  'simultaneously',
+  'concurrent',
+  'concurrently',
+  'both',
+]);
+
+const CANONICAL_TOKEN_MAP: Record<string, string> = {
+  administrator: 'admin',
+  administrators: 'admin',
+  admins: 'admin',
+  admin: 'admin',
+  quickly: 'quick',
+  quick: 'quick',
+  fast: 'quick',
+  rapid: 'quick',
+  rapidly: 'quick',
+  registers: 'register',
+  registered: 'register',
+  registering: 'register',
+  registration: 'register',
+  signup: 'register',
+  supports: 'support',
+  supported: 'support',
+  supporting: 'support',
+  allows: 'allow',
+  allowed: 'allow',
+  allowing: 'allow',
+  enables: 'enable',
+  enabled: 'enable',
+  enabling: 'enable',
+  requires: 'require',
+  required: 'require',
+  requiring: 'require',
+  retains: 'retain',
+  retained: 'retain',
+  retaining: 'retain',
+  retention: 'retain',
+  stores: 'store',
+  stored: 'store',
+  storing: 'store',
+  loads: 'load',
+  loaded: 'load',
+  loading: 'load',
+  exports: 'export',
+  exported: 'export',
+  exporting: 'export',
+  imports: 'import',
+  imported: 'import',
+  importing: 'import',
+  uploads: 'upload',
+  uploaded: 'upload',
+  uploading: 'upload',
+  downloads: 'download',
+  downloaded: 'download',
+  downloading: 'download',
+  encrypts: 'encrypt',
+  encrypted: 'encrypt',
+  encrypting: 'encrypt',
+  verifies: 'verify',
+  verified: 'verify',
+  verifying: 'verify',
+  notifies: 'notify',
+  notified: 'notify',
+  notifying: 'notify',
+  integrates: 'integrate',
+  integrated: 'integrate',
+  integrating: 'integrate',
+  authenticates: 'authenticate',
+  authenticated: 'authenticate',
+  authenticating: 'authenticate',
+  authentication: 'authenticate',
+  logs: 'log',
+  logged: 'log',
+  logging: 'log',
+  seconds: 'second',
+  milliseconds: 'millisecond',
+  minutes: 'minute',
+  hours: 'hour',
+  days: 'day',
+  weeks: 'week',
+  weekends: 'weekend',
+  weekdays: 'weekday',
+  months: 'month',
+  years: 'year',
+  quarters: 'quarter',
+  holidays: 'holiday',
+  patients: 'patient',
+  users: 'user',
+  doctors: 'doctor',
+  clinicians: 'clinician',
+  clients: 'client',
+  customers: 'customer',
+  reports: 'report',
+  files: 'file',
+  records: 'record',
+  alerts: 'alert',
+  notifications: 'notification',
+  webhooks: 'webhook',
+  payments: 'payment',
+  invoices: 'invoice',
+  roles: 'role',
+  permissions: 'permission',
+  emails: 'email',
+  numbers: 'number',
+};
+
+function normalizePhrasesForSemantics(text: string): string {
+  return normalizeForMatch(text)
+    .replace(/['’]t\b/g, 't')
+    .replace(/\b(e-?mail address|e-?mail)\b/g, 'email')
+    .replace(/\btelephone number\b/g, 'phone number')
+    .replace(/\bcellphone number\b/g, 'phone number')
+    .replace(/\bsign(?:s|ed|ing)? up\b/g, 'register')
+    .replace(/\bcreat(?:e|es|ed|ing) (?:an )?account\b/g, 'register')
+    .replace(/\b(?:sign(?:s|ed|ing)? in|log(?:s|ged|ging)? in)\b/g, 'login')
+    .replace(/\b(?:sign(?:s|ed|ing)? out|log(?:s|ged|ging)? out)\b/g, 'logout')
+    .replace(/\b(?:should|might|will|would|are|is|be) be able to\b/g, 'can')
+    .replace(/\b(?:should|might|will|would|are|is)?\s*\bable to\b/g, 'can')
+    .replace(/\bsingle sign-?on\b/g, 'sso')
+    .replace(/\btwo-?factor\b/g, '2fa')
+    .replace(/\bmulti-?factor\b/g, 'mfa')
+    .replace(/\breal-?time\b/g, 'realtime')
+    .replace(/\bend-?to-?end\b/g, 'e2e')
+    .replace(/\bwrite-once\b/g, 'write once')
+    .replace(/\bper week\b/g, 'weekly')
+    .replace(/\bper day\b/g, 'daily')
+    .replace(/\bper month\b/g, 'monthly')
+    .replace(/\bper year\b/g, 'yearly');
+}
+
+function canonicalizeToken(token: string): string {
+  if (token in NUMBER_WORD_MAP) return NUMBER_WORD_MAP[token];
+  if (token in CANONICAL_TOKEN_MAP) return CANONICAL_TOKEN_MAP[token];
+  if (
+    token.length >= 5 &&
+    token.endsWith('s') &&
+    !token.endsWith('ss') &&
+    !token.endsWith('us') &&
+    !token.endsWith('is') &&
+    !token.endsWith('ics') &&
+    !token.endsWith('ness') &&
+    !token.endsWith('less') &&
+    token !== 'this' &&
+    token !== 'does' &&
+    token !== 'uses'
+  ) {
+    return token.slice(0, -1);
+  }
+  return token;
+}
+
+function tokenizeSemantics(text: string): string[] {
+  const normalized = normalizePhrasesForSemantics(text)
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim();
+  if (!normalized) return [];
+  return normalized
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(canonicalizeToken);
+}
+
+function extractGuardTokens(tokens: string[]): {
+  polarity: Set<string>;
+  restrictions: Set<string>;
+  quantifiers: Set<string>;
+  content: Set<string>;
+} {
+  const polarity = new Set<string>();
+  const restrictions = new Set<string>();
+  const quantifiers = new Set<string>();
+  const content = new Set<string>();
+
+  for (const tok of tokens) {
+    if (POLARITY_TOKENS.has(tok)) polarity.add(tok);
+    if (RESTRICTION_TOKENS.has(tok)) restrictions.add(tok);
+    if (/\d/.test(tok) || QUANTIFIER_TEMPORAL_TOKENS.has(tok)) {
+      quantifiers.add(tok);
+    }
+    if (!STOPWORD_TOKENS.has(tok) && (tok.length >= 2 || /\d/.test(tok))) {
+      content.add(tok);
+    }
+  }
+
+  return { polarity, restrictions, quantifiers, content };
+}
+
+function setsEqual(a: Set<string>, b: Set<string>): boolean {
+  if (a.size !== b.size) return false;
+  for (const item of a) {
+    if (!b.has(item)) return false;
+  }
+  return true;
+}
+
+function hasAnyUngroundedToken(
+  quoteTokens: Set<string>,
+  sourceTokens: Set<string>
+): boolean {
+  for (const tok of quoteTokens) {
+    if (!sourceTokens.has(tok)) return true;
+  }
+  return false;
+}
+
+function extractOrAlternatives(tokens: string[]): Array<[string[], string[]]> {
+  const groups: Array<[string[], string[]]> = [];
+  for (let i = 1; i < tokens.length - 1; i++) {
+    if (tokens[i] !== 'or') continue;
+    const left: string[] = [];
+    for (let j = i - 1; j >= 0 && left.length < 2; j--) {
+      if (!STOPWORD_TOKENS.has(tokens[j]) && tokens[j].length >= 2) {
+        left.push(tokens[j]);
+      } else if (left.length > 0) {
+        break;
+      }
+    }
+    const right: string[] = [];
+    for (let j = i + 1; j < tokens.length && right.length < 2; j++) {
+      if (!STOPWORD_TOKENS.has(tokens[j]) && tokens[j].length >= 2) {
+        right.push(tokens[j]);
+      } else if (right.length > 0) {
+        break;
+      }
+    }
+    if (left.length > 0 && right.length > 0) {
+      groups.push([left, right]);
+    }
+  }
+  return groups;
+}
+
+function isStrictParaphraseMatch(quote: string, sourceSentence: string): boolean {
+  const quoteTokens = tokenizeSemantics(quote);
+  const sourceTokens = tokenizeSemantics(sourceSentence);
+  if (quoteTokens.length < 3 || sourceTokens.length < 3) return false;
+
+  const q = extractGuardTokens(quoteTokens);
+  const s = extractGuardTokens(sourceTokens);
+
+  if (q.content.size < 3 || s.content.size < 3) return false;
+
+  // 1. Strict polarity symmetry (adding or removing negation invalidates paraphrase)
+  if (!setsEqual(q.polarity, s.polarity)) return false;
+
+  // 2. Strict restriction/obligation/exclusivity symmetry
+  if (!setsEqual(q.restrictions, s.restrictions)) return false;
+
+  // 3. No ungrounded numbers, units, timeframes, or comparative limits in quote
+  if (hasAnyUngroundedToken(q.quantifiers, s.quantifiers)) return false;
+
+  // 4. Disjunction ("or") integrity: do not turn "A or B" into "A and B" or drop an alternative
+  const sourceOrGroups = extractOrAlternatives(sourceTokens);
+  if (sourceOrGroups.length > 0) {
+    const sourceHasAnd = sourceTokens.includes('and');
+    const quoteHasAnd = quoteTokens.includes('and');
+    if (quoteHasAnd && !sourceHasAnd) return false;
+
+    for (const [left, right] of sourceOrGroups) {
+      const hasLeft = left.some((t) => q.content.has(t));
+      const hasRight = right.some((t) => q.content.has(t));
+      if (hasLeft !== hasRight) return false;
+    }
+  }
+
+  // 5. 100% of substantive content tokens in the quote must be grounded in the source
+  for (const tok of q.content) {
+    if (!s.content.has(tok)) {
+      return false;
+    }
+  }
+
+  // 6. High bidirectional source content coverage (>= 85%) so omitted clauses/constraints fail
+  let coveredSource = 0;
+  for (const tok of s.content) {
+    if (q.content.has(tok)) coveredSource += 1;
+  }
+  const sourceCoverage = coveredSource / s.content.size;
+  return sourceCoverage >= 0.85;
+}
+
+function hasUnsupportedClaimTokens(quote: string, sourceSentence: string): boolean {
+  const quoteTokens = tokenizeSemantics(quote);
+  const sourceTokens = tokenizeSemantics(sourceSentence);
+  if (quoteTokens.length === 0) return false;
+
+  const q = extractGuardTokens(quoteTokens);
+  const s = extractGuardTokens(sourceTokens);
+
+  if (hasAnyUngroundedToken(q.polarity, s.polarity)) return true;
+  if (hasAnyUngroundedToken(q.restrictions, s.restrictions)) return true;
+  if (hasAnyUngroundedToken(q.quantifiers, s.quantifiers)) return true;
+
+  // If the AI's quote already mirrors >= 3 content words of the source sentence
+  // yet adds ungrounded substantive tokens (e.g. "... on weekends"), reject rescue.
+  let shared = 0;
+  for (const tok of q.content) {
+    if (s.content.has(tok)) shared += 1;
+  }
+  if (shared >= 3 && hasAnyUngroundedToken(q.content, s.content)) {
+    return true;
+  }
+  return false;
+}
+
+interface CandidateSpan {
+  start: number;
+  end: number;
+  text: string;
+}
+
+function extractSourceCandidateSpans(rawInput: string): CandidateSpan[] {
+  const spans: CandidateSpan[] = [];
+  const sentenceRegex = /(?:[^\n.!?;]|(?<=\d)[.;](?=\d))+/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = sentenceRegex.exec(rawInput)) !== null) {
+    const rawSeg = match[0];
+    const leadingTrim = rawSeg.length - rawSeg.trimStart().length;
+    const trimmedSeg = rawSeg.trim();
+    if (trimmedSeg.length < 12) continue;
+    if (/^===\s*SOURCE DOCUMENT:/i.test(trimmedSeg)) continue;
+
+    const segStart = match.index + leadingTrim;
+    spans.push({
+      start: segStart,
+      end: segStart + trimmedSeg.length,
+      text: trimmedSeg,
+    });
+
+    // Also include comma-conjunction subclauses for compound sentences
+    const clauseSplitRegex = /,\s+(?:and|but|while|whereas)\s+/gi;
+    let lastLocalEnd = 0;
+    let clauseMatch: RegExpExecArray | null;
+    while ((clauseMatch = clauseSplitRegex.exec(trimmedSeg)) !== null) {
+      const subText = trimmedSeg.slice(lastLocalEnd, clauseMatch.index).trim();
+      if (subText.length >= 12) {
+        const subLead = trimmedSeg
+          .slice(lastLocalEnd, clauseMatch.index)
+          .search(/\S|$/);
+        spans.push({
+          start: segStart + lastLocalEnd + subLead,
+          end: segStart + lastLocalEnd + subLead + subText.length,
+          text: subText,
+        });
+      }
+      lastLocalEnd = clauseMatch.index + clauseMatch[0].length;
+    }
+    if (lastLocalEnd > 0 && lastLocalEnd < trimmedSeg.length) {
+      const tailRaw = trimmedSeg.slice(lastLocalEnd);
+      const tailTrimmed = tailRaw.trim();
+      if (tailTrimmed.length >= 12) {
+        const tailLead = tailRaw.length - tailRaw.trimStart().length;
+        spans.push({
+          start: segStart + lastLocalEnd + tailLead,
+          end: segStart + lastLocalEnd + tailLead + tailTrimmed.length,
+          text: tailTrimmed,
+        });
+      }
+    }
+  }
+
+  return spans;
+}
+
 export function verifyQuoteMatch(
   quote: string,
   rawInput: string
@@ -200,21 +783,17 @@ export function verifyQuoteMatch(
   const normSource = normalizeForMatch(rawInput);
   if (normSource.includes(normQuote)) return 'verbatim';
 
-  const words = normQuote
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 3);
-  if (words.length < 3) return 'none';
+  const normQuoteNoTrailingPunct = normQuote.replace(/[.!?]+$/, '').trim();
+  if (
+    normQuoteNoTrailingPunct.length >= 6 &&
+    normSource.includes(normQuoteNoTrailingPunct)
+  ) {
+    return 'verbatim';
+  }
 
-  const sentences = rawInput
-    .split(/[\n.!?]+/)
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 12);
-
-  for (const sentence of sentences) {
-    const normSent = normalizeForMatch(sentence);
-    const hits = words.filter((w) => normSent.includes(w)).length;
-    if (hits / words.length >= 0.8) {
+  const spans = extractSourceCandidateSpans(rawInput);
+  for (const span of spans) {
+    if (isStrictParaphraseMatch(quote, span.text)) {
       return 'paraphrase';
     }
   }
@@ -236,7 +815,7 @@ export interface SourceHighlightSpan {
 /**
  * Finds the exact character range in `rawInput` to highlight for a quote.
  * Handles exact case-insensitive substrings, whitespace/smart-quote differences,
- * and paraphrase-matched sentences via token overlap ranking.
+ * and strictly verified paraphrase-matched sentences. Never highlights unverified claims.
  */
 export function findHighlightSpanInSource(
   rawInput: string,
@@ -245,84 +824,62 @@ export function findHighlightSpanInSource(
   const trimmed = quote?.trim() ?? '';
   if (!rawInput || trimmed.length < 4) return null;
 
-  // 1. Exact case-insensitive substring
-  const directIdx = rawInput.toLowerCase().indexOf(trimmed.toLowerCase());
-  if (directIdx >= 0) {
-    return {
-      start: directIdx,
-      end: directIdx + trimmed.length,
-      matchType: 'verbatim',
-      matchedText: rawInput.slice(directIdx, directIdx + trimmed.length),
-    };
-  }
+  // 1. Exact case-insensitive substring (or without trailing sentence punctuation)
+  const candidates = [trimmed, trimmed.replace(/[.!?]+$/, '').trim()].filter(
+    (c, idx, arr) => c.length >= 4 && arr.indexOf(c) === idx
+  );
 
-  // 2. Whitespace & smart-quote flexible verbatim regex
-  const rawTokens = trimmed
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((tok) =>
-      tok
-        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        .replace(/'/g, "['\u2018\u2019]")
-        .replace(/"/g, '["\u201C\u201D]')
-    );
+  for (const candidate of candidates) {
+    const directIdx = rawInput.toLowerCase().indexOf(candidate.toLowerCase());
+    if (directIdx >= 0) {
+      return {
+        start: directIdx,
+        end: directIdx + candidate.length,
+        matchType: 'verbatim',
+        matchedText: rawInput.slice(directIdx, directIdx + candidate.length),
+      };
+    }
 
-  if (rawTokens.length >= 2) {
-    try {
-      const flexibleRegex = new RegExp(rawTokens.join('\\s+'), 'i');
-      const found = flexibleRegex.exec(rawInput);
-      if (found) {
-        return {
-          start: found.index,
-          end: found.index + found[0].length,
-          matchType: 'verbatim',
-          matchedText: found[0],
-        };
+    // 2. Whitespace & smart-quote flexible verbatim regex
+    const rawTokens = candidate
+      .replace(/[\u2018\u2019]/g, "'")
+      .replace(/[\u201C\u201D]/g, '"')
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((tok) =>
+        tok
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+          .replace(/'/g, "['\u2018\u2019]")
+          .replace(/"/g, '["\u201C\u201D]')
+      );
+
+    if (rawTokens.length >= 2) {
+      try {
+        const flexibleRegex = new RegExp(rawTokens.join('\\s+'), 'i');
+        const found = flexibleRegex.exec(rawInput);
+        if (found) {
+          return {
+            start: found.index,
+            end: found.index + found[0].length,
+            matchType: 'verbatim',
+            matchedText: found[0],
+          };
+        }
+      } catch {
+        // Fall through to strict paraphrase span search
       }
-    } catch {
-      // Fall through to paraphrase span search
     }
   }
 
-  // 3. Paraphrase-matched best source sentence span
-  const quoteWords = normalizeForMatch(trimmed)
-    .replace(/[^a-z0-9\s]/g, ' ')
-    .split(/\s+/)
-    .filter((w) => w.length >= 3);
+  // 3. Strictly verified paraphrase span only (matches verifyQuoteMatch semantics)
+  const spans = extractSourceCandidateSpans(rawInput);
+  let bestSpan: (CandidateSpan & { score: number }) | null = null;
 
-  if (quoteWords.length < 2) return null;
-
-  const spanRegex = /[^\n.!?]+/g;
-  let spanMatch: RegExpExecArray | null;
-  let bestSpan: { start: number; end: number; text: string; score: number } | null = null;
-
-  while ((spanMatch = spanRegex.exec(rawInput)) !== null) {
-    const rawSegment = spanMatch[0];
-    const leadingTrim = rawSegment.length - rawSegment.trimStart().length;
-    const trimmedSegment = rawSegment.trim();
-    if (trimmedSegment.length < 12) continue;
-    if (/^===\s*SOURCE DOCUMENT:/i.test(trimmedSegment)) continue;
-
-    const normSeg = normalizeForMatch(trimmedSegment);
-    const hits = quoteWords.filter((w) => normSeg.includes(w)).length;
-    if (hits < 2) continue;
-
-    const ratioAll = hits / quoteWords.length;
-    const ratioCapped = hits / Math.min(quoteWords.length, 8);
-    if (ratioAll < 0.8 && ratioCapped < 0.35) continue;
-
-    // Combine full coverage + capped density + slight penalty for overly long lines
-    const score = ratioAll * 0.65 + ratioCapped * 0.35 - Math.min(0.05, trimmedSegment.length / 8000);
+  for (const span of spans) {
+    if (!isStrictParaphraseMatch(trimmed, span.text)) continue;
+    const score = 1 - Math.min(0.2, span.text.length / 4000);
     if (!bestSpan || score > bestSpan.score) {
-      const start = spanMatch.index + leadingTrim;
-      bestSpan = {
-        start,
-        end: start + trimmedSegment.length,
-        text: trimmedSegment,
-        score,
-      };
+      bestSpan = { ...span, score };
     }
   }
 
@@ -338,7 +895,8 @@ export function findHighlightSpanInSource(
 
 function findBestMatchingExcerpt(
   textHints: string[],
-  rawInput: string
+  rawInput: string,
+  evidenceQuoteToProtect?: string
 ): string | null {
   const hintTokens = normalizeForMatch(textHints.join(' '))
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -365,7 +923,15 @@ function findBestMatchingExcerpt(
     }
   }
 
-  return bestScore >= 0.35 ? bestSegment : null;
+  if (bestScore < 0.35 || !bestSegment) return null;
+  if (
+    evidenceQuoteToProtect &&
+    hasUnsupportedClaimTokens(evidenceQuoteToProtect, bestSegment)
+  ) {
+    return null;
+  }
+
+  return bestSegment;
 }
 
 function downgradeConfidenceOnUnverified(
@@ -531,7 +1097,8 @@ export function groundConflictsEvidence(
     if (!verifiedA) {
       const matchedA = findBestMatchingExcerpt(
         [conflict.statementA, conflict.quoteA],
-        rawInput
+        rawInput,
+        conflict.quoteA
       );
       if (matchedA) {
         resolvedQuoteA = matchedA;
@@ -544,7 +1111,8 @@ export function groundConflictsEvidence(
     if (!verifiedB) {
       const matchedB = findBestMatchingExcerpt(
         [conflict.statementB, conflict.quoteB],
-        rawInput
+        rawInput,
+        conflict.quoteB
       );
       if (matchedB) {
         resolvedQuoteB = matchedB;
@@ -824,7 +1392,8 @@ export function groundBriefEvidence(
 
     const matchedExcerpt = findBestMatchingExcerpt(
       [req.title, req.description, req.evidenceQuote],
-      rawInput
+      rawInput,
+      req.evidenceQuote
     );
 
     if (matchedExcerpt) {
@@ -894,7 +1463,8 @@ export function groundBriefEvidence(
     }
     const matched = findBestMatchingExcerpt(
       [amb.title, amb.evidenceQuote],
-      rawInput
+      rawInput,
+      amb.evidenceQuote
     );
     if (matched) {
       const sourceDocument =
@@ -950,7 +1520,8 @@ export function groundBriefEvidence(
     }
     const matched = findBestMatchingExcerpt(
       [risk.title, risk.evidenceQuote],
-      rawInput
+      rawInput,
+      risk.evidenceQuote
     );
     if (matched) {
       const sourceDocument =

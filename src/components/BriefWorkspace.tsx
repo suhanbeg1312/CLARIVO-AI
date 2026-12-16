@@ -132,7 +132,9 @@ export function BriefWorkspace({
 
   const highlightSpan = useMemo(
     () =>
-      inspectedEvidence && inspectedEvidence.status !== 'scope_change_derived'
+      inspectedEvidence &&
+      inspectedEvidence.status !== 'scope_change_derived' &&
+      inspectedEvidence.status !== 'unverified_needs_review'
         ? findHighlightSpanInSource(project.rawInput, inspectedEvidence.quote)
         : null,
     [project.rawInput, inspectedEvidence]
