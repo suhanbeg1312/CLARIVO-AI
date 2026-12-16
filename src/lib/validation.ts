@@ -35,6 +35,7 @@ export const ConfidenceTierSchema = z.enum(['High', 'Medium', 'Low']);
 export const EvidenceVerificationStatusSchema = z.enum([
   'verified_verbatim',
   'paraphrase_matched',
+  'scope_change_derived',
   'unverified_needs_review',
 ]);
 
@@ -94,6 +95,12 @@ export const MissingRequirementSchema = z.object({
   category: z.string().min(1),
   classification: RequirementClassificationSchema.optional(),
   interpretationConfidence: ConfidenceTierSchema.optional(),
+  evidenceQuote: z.string().optional(),
+  evidenceVerified: z.boolean().optional(),
+  evidenceStatus: EvidenceVerificationStatusSchema.optional(),
+  sourceDocument: z.string().optional(),
+  demotedFromConfirmed: z.boolean().optional(),
+  originalPriority: PriorityLevelSchema.optional(),
   status: ReviewStatusSchema,
 });
 
@@ -134,6 +141,7 @@ export const ScopeRiskItemSchema = z.object({
   evidenceQuote: z.string().min(1),
   evidenceVerified: z.boolean().optional(),
   evidenceStatus: EvidenceVerificationStatusSchema.optional(),
+  sourceDocument: z.string().optional(),
   relatedRequirementIds: z.array(z.string()).optional(),
   status: ReviewStatusSchema,
 });

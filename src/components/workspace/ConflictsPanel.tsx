@@ -72,6 +72,9 @@ export function ConflictsPanel({
   brief.ambiguousRequirements.forEach((r) =>
     reqLookup.set(r.id, `${r.reqCode || r.id}: ${r.title}`)
   );
+  brief.missingRequirements.forEach((r) =>
+    reqLookup.set(r.id, `${r.reqCode || r.id}: ${r.title}`)
+  );
 
   const handleRunConflictScan = async () => {
     setIsScanning(true);

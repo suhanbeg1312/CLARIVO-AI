@@ -18,6 +18,12 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  evaluateEditedEvidence,
+  findHighlightSpanInSource,
+  getNextReqCode,
+  type SourceHighlightSpan,
+} from '../lib/evidence.ts';
 import { exportBriefToPdf, formatBriefAsMarkdown } from '../lib/exportBrief.ts';
 import { computeLiveReadiness } from '../lib/readiness.ts';
 import type {
@@ -28,6 +34,7 @@ import type {
   ClientQuestion,
   ConfirmedRequirement,
   DeliverablePhase,
+  EvidenceVerificationStatus,
   FunctionalDeliverable,
   ImpactLevel,
   MissingRequirement,
@@ -71,45 +78,27 @@ export type WorkspaceTab =
   | 'deliverables';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
 
-function renderHighlightedSource(rawInput: string, highlightQuote: string | null) {
-  const quote = highlightQuote?.trim() ?? '';
-  if (quote.length < 4) {
+function renderHighlightedSource(
+  rawInput: string,
+  highlightSpan: SourceHighlightSpan | null,
+  markRef: React.RefObject<HTMLElement | null>
+) {
+  if (!highlightSpan) {
     return rawInput;
   }
 
-  let matchStart = rawInput.toLowerCase().indexOf(quote.toLowerCase());
-  let matchLen = quote.length;
+  const before = rawInput.slice(0, highlightSpan.start);
+  const match = rawInput.slice(highlightSpan.start, highlightSpan.end);
+  const after = rawInput.slice(highlightSpan.end);
+  const markClass =
+    highlightSpan.matchType === 'verbatim'
+      ? 'rounded bg-emerald-500/25 px-1 py-0.5 text-[#F7F5EE] ring-1 ring-emerald-400/50'
+      : 'rounded bg-[#FF963D]/25 px-1 py-0.5 text-[#F7F5EE] ring-1 ring-[#FF963D]/50';
 
-  if (matchStart < 0) {
-    const tokens = quote
-      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      .split(/\s+/)
-      .filter(Boolean);
-    if (tokens.length >= 2) {
-      try {
-        const flexibleRegex = new RegExp(tokens.join('\\s+'), 'i');
-        const found = flexibleRegex.exec(rawInput);
-        if (found) {
-          matchStart = found.index;
-          matchLen = found[0].length;
-        }
-      } catch {
-        // Ignore regex construction failures on unusual quote text
-      }
-    }
-  }
-
-  if (matchStart < 0) {
-    return rawInput;
-  }
-
-  const before = rawInput.slice(0, matchStart);
-  const match = rawInput.slice(matchStart, matchStart + matchLen);
-  const after = rawInput.slice(matchStart + matchLen);
   return (
     <>
       {before}
-      <mark className="rounded bg-[#FF7135]/30 px-1 py-0.5 text-[#F7F5EE]">
+      <mark ref={markRef} className={markClass}>
         {match}
       </mark>
       {after}
@@ -131,10 +120,32 @@ export function BriefWorkspace({
   const [copied, setCopied] = useState(false);
   const [showPortalModal, setShowPortalModal] = useState(false);
   const [showSourceDrawer, setShowSourceDrawer] = useState(false);
-  const [highlightedQuote, setHighlightedQuote] = useState<string | null>(null);
+  const [inspectedEvidence, setInspectedEvidence] = useState<{
+    quote: string;
+    status?: EvidenceVerificationStatus;
+    sourceDocument?: string;
+  } | null>(null);
   const [reevaluatingQId, setReevaluatingQId] = useState<string | null>(null);
   const [questionImpactNote, setQuestionImpactNote] = useState<Record<string, string>>({});
   const sourceDrawerRef = useRef<HTMLDivElement | null>(null);
+  const highlightMarkRef = useRef<HTMLElement | null>(null);
+
+  const highlightSpan = useMemo(
+    () =>
+      inspectedEvidence && inspectedEvidence.status !== 'scope_change_derived'
+        ? findHighlightSpanInSource(project.rawInput, inspectedEvidence.quote)
+        : null,
+    [project.rawInput, inspectedEvidence]
+  );
+
+  useEffect(() => {
+    if (showSourceDrawer && highlightSpan && highlightMarkRef.current) {
+      highlightMarkRef.current.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
+  }, [showSourceDrawer, highlightSpan]);
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -217,14 +228,24 @@ export function BriefWorkspace({
     return { confirmed, ambiguous, missing };
   }, [brief]);
 
-  const inspectEvidenceQuote = (quote: string) => {
-    setHighlightedQuote(quote);
+  const inspectEvidenceQuote = (
+    quote: string,
+    status?: EvidenceVerificationStatus,
+    sourceDocument?: string
+  ) => {
+    setInspectedEvidence({ quote, status, sourceDocument });
     setShowSourceDrawer(true);
     window.setTimeout(() => {
       sourceDrawerRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'nearest',
       });
+      if (highlightMarkRef.current) {
+        highlightMarkRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }
     }, 60);
   };
 
@@ -355,20 +376,26 @@ export function BriefWorkspace({
   const handleAddConfirmedReq = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReqTitle.trim() || !newReqDesc.trim()) return;
-    const item: ConfirmedRequirement = {
-      id: `req-custom-${Date.now()}`,
-      title: newReqTitle.trim(),
-      description: newReqDesc.trim(),
-      category: newReqCategory.trim() || 'Functional',
-      priority: newReqPriority,
-      evidenceQuote: 'Added manually during brief refinement.',
-      evidenceVerified: false,
-      status: 'approved',
-    };
-    onUpdateBrief((prev) => ({
-      ...prev,
-      confirmedRequirements: [item, ...prev.confirmedRequirements],
-    }));
+    onUpdateBrief((prev) => {
+      const item: ConfirmedRequirement = {
+        id: `req-custom-${Date.now()}`,
+        reqCode: getNextReqCode(prev),
+        title: newReqTitle.trim(),
+        description: newReqDesc.trim(),
+        category: newReqCategory.trim() || 'Functional',
+        priority: newReqPriority,
+        evidenceQuote: 'Added manually during brief refinement.',
+        evidenceVerified: false,
+        evidenceStatus: 'unverified_needs_review',
+        classification: 'Inferred',
+        interpretationConfidence: 'Low',
+        status: 'approved',
+      };
+      return {
+        ...prev,
+        confirmedRequirements: [item, ...prev.confirmedRequirements],
+      };
+    });
     setNewReqTitle('');
     setNewReqDesc('');
     setShowAddReq(false);
@@ -377,21 +404,26 @@ export function BriefWorkspace({
   const handleAddMissingReq = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newMissTitle.trim() || !newMissDesc.trim()) return;
-    const item: MissingRequirement = {
-      id: `miss-custom-${Date.now()}`,
-      title: newMissTitle.trim(),
-      description: newMissDesc.trim(),
-      rationale:
-        newMissRationale.trim() ||
-        'Identified during engineering architecture review.',
-      impact: newMissImpact,
-      category: newMissCategory.trim() || 'Technical & Security',
-      status: 'approved',
-    };
-    onUpdateBrief((prev) => ({
-      ...prev,
-      missingRequirements: [item, ...prev.missingRequirements],
-    }));
+    onUpdateBrief((prev) => {
+      const item: MissingRequirement = {
+        id: `miss-custom-${Date.now()}`,
+        reqCode: getNextReqCode(prev),
+        title: newMissTitle.trim(),
+        description: newMissDesc.trim(),
+        rationale:
+          newMissRationale.trim() ||
+          'Identified during engineering architecture review.',
+        impact: newMissImpact,
+        category: newMissCategory.trim() || 'Technical & Security',
+        classification: 'Missing',
+        interpretationConfidence: 'Medium',
+        status: 'approved',
+      };
+      return {
+        ...prev,
+        missingRequirements: [item, ...prev.missingRequirements],
+      };
+    });
     setNewMissTitle('');
     setNewMissDesc('');
     setNewMissRationale('');
@@ -540,7 +572,7 @@ export function BriefWorkspace({
             type="button"
             onClick={() => {
               setShowSourceDrawer((prev) => !prev);
-              if (showSourceDrawer) setHighlightedQuote(null);
+              if (showSourceDrawer) setInspectedEvidence(null);
             }}
             className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-[#12141A] px-3 py-2 text-xs font-medium text-[#F7F5EE] shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-all hover:border-white/20 hover:text-[#F7F5EE] active:scale-[0.98] whitespace-nowrap shrink-0"
           >
@@ -605,18 +637,49 @@ export function BriefWorkspace({
             <div>
               <h2 className="font-display text-sm font-semibold text-[#F7F5EE]">
                 Original Client Input (Evidence Source)
+                {inspectedEvidence?.sourceDocument && (
+                  <span className="ml-2 font-mono text-[11px] font-normal text-[#9A9E96]">
+                    · {inspectedEvidence.sourceDocument}
+                  </span>
+                )}
               </h2>
-              {highlightedQuote && (
-                <p className="mt-0.5 text-xs text-[#FF7135]">
-                  Highlighting matched quote from brief
-                </p>
+              {inspectedEvidence && (
+                <div className="mt-1 space-y-0.5 text-xs">
+                  {inspectedEvidence.status === 'scope_change_derived' ? (
+                    <p className="text-[#D0FF69]">
+                      Scope Change Derived — originated from an accepted change proposal, not the initial client text.
+                    </p>
+                  ) : highlightSpan?.matchType === 'verbatim' ? (
+                    <p className="text-emerald-300">
+                      Exact verbatim quotation highlighted in source text.
+                    </p>
+                  ) : highlightSpan?.matchType === 'paraphrase' ? (
+                    <>
+                      <p className="text-[#FFB067]">
+                        Paraphrase matched — highlighting best-matching source passage (not a verbatim quote).
+                      </p>
+                      <p className="text-[11px] italic text-[#9A9E96]">
+                        Brief quote: &ldquo;{inspectedEvidence.quote}&rdquo;
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-amber-300">
+                        No matching passage found in source — unverified evidence requires human review.
+                      </p>
+                      <p className="text-[11px] italic text-[#9A9E96]">
+                        Searched quote: &ldquo;{inspectedEvidence.quote}&rdquo;
+                      </p>
+                    </>
+                  )}
+                </div>
               )}
             </div>
             <div className="flex items-center gap-3">
-              {highlightedQuote && (
+              {inspectedEvidence && (
                 <button
                   type="button"
-                  onClick={() => setHighlightedQuote(null)}
+                  onClick={() => setInspectedEvidence(null)}
                   className="text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
                 >
                   Clear highlight
@@ -626,7 +689,7 @@ export function BriefWorkspace({
                 type="button"
                 onClick={() => {
                   setShowSourceDrawer(false);
-                  setHighlightedQuote(null);
+                  setInspectedEvidence(null);
                 }}
                 className="text-xs text-[#9A9E96] hover:text-[#F7F5EE]"
               >
@@ -635,7 +698,7 @@ export function BriefWorkspace({
             </div>
           </div>
           <pre className="surface-well mt-3 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg p-3.5 font-sans text-xs leading-relaxed text-[#B6BCC8]">
-            {renderHighlightedSource(project.rawInput, highlightedQuote)}
+            {renderHighlightedSource(project.rawInput, highlightSpan, highlightMarkRef)}
           </pre>
         </div>
       )}
@@ -990,6 +1053,7 @@ export function BriefWorkspace({
           <ScopeRiskRadar
             dimensions={brief.riskRadar}
             risks={brief.scopeRisks}
+            rawInput={project.rawInput}
             onInspectEvidence={inspectEvidenceQuote}
             onUpdateRisk={(riskId, patch) =>
               onUpdateBrief((prev) => ({
@@ -1168,14 +1232,26 @@ export function BriefWorkspace({
                             <button
                               type="button"
                               onClick={() => {
+                                const nextQuote = editEvidence.trim() || req.evidenceQuote;
+                                const quoteChanged = nextQuote !== req.evidenceQuote.trim();
+                                const shouldReverify =
+                                  (quoteChanged || !req.evidenceStatus) &&
+                                  (quoteChanged ||
+                                    req.evidenceStatus !== 'scope_change_derived');
+                                const evidencePatch = shouldReverify
+                                  ? evaluateEditedEvidence(nextQuote, project.rawInput, {
+                                      kind: 'confirmed',
+                                      previousSourceDocument: req.sourceDocument,
+                                    })
+                                  : {};
                                 updateConfirmed(req.id, {
                                   title: editTitle.trim() || req.title,
                                   description: editBody.trim() || req.description,
                                   category: editCategory.trim() || req.category,
                                   priority:
                                     (editPriority as PriorityLevel) || req.priority,
-                                  evidenceQuote:
-                                    editEvidence.trim() || req.evidenceQuote,
+                                  evidenceQuote: nextQuote,
+                                  ...evidencePatch,
                                 });
                                 setEditingItemKey(null);
                               }}
@@ -1217,13 +1293,21 @@ export function BriefWorkspace({
                               <span className="italic">
                                 Evidence: &ldquo;{req.evidenceQuote}&rdquo;
                               </span>
-                              {req.evidenceVerified !== false && (
+                              {req.evidenceStatus !== 'scope_change_derived' && (
                                 <button
                                   type="button"
-                                  onClick={() => inspectEvidenceQuote(req.evidenceQuote)}
+                                  onClick={() =>
+                                    inspectEvidenceQuote(
+                                      req.evidenceQuote,
+                                      req.evidenceStatus,
+                                      req.sourceDocument
+                                    )
+                                  }
                                   className="text-[11px] font-medium text-[#FF7135] hover:underline"
                                 >
-                                  Verify in source
+                                  {req.evidenceVerified === false
+                                    ? 'Check source'
+                                    : 'Verify in source'}
                                 </button>
                               )}
                             </div>
@@ -1368,13 +1452,22 @@ export function BriefWorkspace({
                             <button
                               type="button"
                               onClick={() => {
+                                const nextQuote = editEvidence.trim() || amb.evidenceQuote;
+                                const quoteChanged = nextQuote !== amb.evidenceQuote.trim();
+                                const evidencePatch =
+                                  quoteChanged || !amb.evidenceStatus
+                                    ? evaluateEditedEvidence(nextQuote, project.rawInput, {
+                                        kind: 'ambiguous',
+                                        previousSourceDocument: amb.sourceDocument,
+                                      })
+                                    : {};
                                 updateAmbiguous(amb.id, {
                                   title: editTitle.trim() || amb.title,
                                   ambiguityReason: editBody.trim() || amb.ambiguityReason,
                                   suggestedInterpretation:
                                     editSecondary.trim() || amb.suggestedInterpretation,
-                                  evidenceQuote:
-                                    editEvidence.trim() || amb.evidenceQuote,
+                                  evidenceQuote: nextQuote,
+                                  ...evidencePatch,
                                 });
                                 setEditingItemKey(null);
                               }}
@@ -1417,15 +1510,19 @@ export function BriefWorkspace({
                               <span className="italic">
                                 Evidence: &ldquo;{amb.evidenceQuote}&rdquo;
                               </span>
-                              {amb.evidenceVerified && (
-                                <button
-                                  type="button"
-                                  onClick={() => inspectEvidenceQuote(amb.evidenceQuote)}
-                                  className="text-[11px] font-medium text-[#FF7135] hover:underline"
-                                >
-                                  Verify in source
-                                </button>
-                              )}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  inspectEvidenceQuote(
+                                    amb.evidenceQuote,
+                                    amb.evidenceStatus,
+                                    amb.sourceDocument
+                                  )
+                                }
+                                className="text-[11px] font-medium text-[#FF7135] hover:underline"
+                              >
+                                {amb.evidenceVerified ? 'Verify in source' : 'Check source'}
+                              </button>
                             </div>
                           </div>
 
@@ -1638,6 +1735,13 @@ export function BriefWorkspace({
                             placeholder="Rationale"
                             className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
+                          <input
+                            type="text"
+                            value={editEvidence}
+                            onChange={(e) => setEditEvidence(e.target.value)}
+                            placeholder="Supporting evidence quote (optional)"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
+                          />
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
@@ -1649,12 +1753,23 @@ export function BriefWorkspace({
                             <button
                               type="button"
                               onClick={() => {
+                                const nextQuote = editEvidence.trim();
+                                const prevQuote = (miss.evidenceQuote || '').trim();
+                                const quoteChanged = nextQuote !== prevQuote;
+                                const evidencePatch =
+                                  nextQuote && (quoteChanged || !miss.evidenceStatus)
+                                    ? evaluateEditedEvidence(nextQuote, project.rawInput, {
+                                        kind: 'missing',
+                                        previousSourceDocument: miss.sourceDocument,
+                                      })
+                                    : {};
                                 updateMissing(miss.id, {
                                   title: editTitle.trim() || miss.title,
                                   description: editBody.trim() || miss.description,
                                   rationale: editSecondary.trim() || miss.rationale,
                                   category: editCategory.trim() || miss.category,
                                   impact: (editPriority as ImpactLevel) || miss.impact,
+                                  ...evidencePatch,
                                 });
                                 setEditingItemKey(null);
                               }}
@@ -1671,7 +1786,10 @@ export function BriefWorkspace({
                               <EvidenceBadges
                                 reqCode={miss.reqCode}
                                 classification={miss.classification || 'Missing'}
+                                evidenceStatus={miss.evidenceStatus}
+                                evidenceVerified={miss.evidenceVerified}
                                 interpretationConfidence={miss.interpretationConfidence}
+                                sourceDocument={miss.sourceDocument}
                               />
                             </div>
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
@@ -1698,6 +1816,26 @@ export function BriefWorkspace({
                             <p className="mt-1 text-xs text-[#9A9E96]">
                               Rationale: {miss.rationale}
                             </p>
+                            {miss.evidenceQuote && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
+                                <span className="italic">
+                                  Original quote: &ldquo;{miss.evidenceQuote}&rdquo;
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    inspectEvidenceQuote(
+                                      miss.evidenceQuote!,
+                                      miss.evidenceStatus || 'unverified_needs_review',
+                                      miss.sourceDocument
+                                    )
+                                  }
+                                  className="text-[11px] font-medium text-[#FF7135] hover:underline"
+                                >
+                                  {miss.evidenceVerified ? 'Verify in source' : 'Check source'}
+                                </button>
+                              </div>
+                            )}
                           </div>
 
                           <div className="flex shrink-0 items-center gap-1">
@@ -1710,6 +1848,7 @@ export function BriefWorkspace({
                                 setEditSecondary(miss.rationale);
                                 setEditCategory(miss.category);
                                 setEditPriority(miss.impact);
+                                setEditEvidence(miss.evidenceQuote || '');
                               }}
                               title="Edit missing requirement"
                               className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
@@ -2255,23 +2394,19 @@ export function BriefWorkspace({
           }
           onAcceptProposal={(proposal) =>
             onUpdateBrief((prev) => {
-              const baseCount =
-                prev.confirmedRequirements.length +
-                prev.ambiguousRequirements.length +
-                prev.missingRequirements.length;
               const addedReqs: ConfirmedRequirement[] = proposal.newRequirements.map(
                 (nr, idx) => ({
                   id: `req-chg-${Date.now()}-${idx}`,
-                  reqCode: `REQ-${String(baseCount + idx + 1).padStart(3, '0')}`,
+                  reqCode: getNextReqCode(prev, idx),
                   title: nr.title,
                   description: nr.description,
                   category: nr.category,
                   priority: nr.priority,
-                  evidenceQuote: `Accepted scope change (${proposal.id}): ${proposal.proposedChange.slice(0, 180)}`,
-                  evidenceVerified: true,
-                  evidenceStatus: 'verified_verbatim',
+                  evidenceQuote: `Scope change proposal (${proposal.id}): ${proposal.proposedChange.slice(0, 180)}`,
+                  evidenceVerified: false,
+                  evidenceStatus: 'scope_change_derived',
                   classification: 'Explicit',
-                  interpretationConfidence: 'High',
+                  interpretationConfidence: 'Medium',
                   status: 'approved',
                 })
               );
@@ -2282,9 +2417,9 @@ export function BriefWorkspace({
                 severity: rc.severity,
                 likelihood: 'Medium',
                 mitigation: rc.mitigation,
-                evidenceQuote: `Scope change proposal: ${proposal.proposedChange.slice(0, 140)}`,
-                evidenceVerified: true,
-                evidenceStatus: 'verified_verbatim',
+                evidenceQuote: `Scope change proposal (${proposal.id}): ${proposal.proposedChange.slice(0, 140)}`,
+                evidenceVerified: false,
+                evidenceStatus: 'scope_change_derived',
                 status: 'pending',
               }));
               return {

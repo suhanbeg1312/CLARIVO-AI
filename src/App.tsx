@@ -101,10 +101,12 @@ export default function App() {
     titleHint: string;
     clientHint: string;
     targetProjectId?: string;
+    documents?: SourceDocumentMeta[];
   }>({
     rawInput: '',
     titleHint: '',
     clientHint: '',
+    documents: [],
   });
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -215,7 +217,7 @@ export default function App() {
 
   const openNewIntake = () => {
     triggerViewTransition('New Analysis', () => {
-      setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '' });
+      setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '', documents: [] });
       setAnalyzeError(null);
       setActiveView('intake');
       setMobileNavOpen(false);
@@ -262,6 +264,7 @@ export default function App() {
       titleHint: project.brief.projectTitle,
       clientHint: project.brief.clientName,
       targetProjectId: project.id,
+      documents: project.brief.documents || [],
     });
     setAnalyzeError(null);
     setActiveView('intake');
@@ -488,16 +491,24 @@ export default function App() {
         ? projects.find((p) => p.id === intakePrefill.targetProjectId)
         : undefined;
 
-      const hasUploadedDocs = Boolean(payload.documents && payload.documents.length > 0);
-      const finalBrief = hasUploadedDocs
-        ? hydrateLegacyBriefMetadata(
-            {
-              ...validated.data,
-              documents: payload.documents || [],
-            },
-            payload.rawInput
-          )
-        : validated.data;
+      const preservedDocuments =
+        payload.documents && payload.documents.length > 0
+          ? payload.documents
+          : existingTarget?.brief.documents &&
+              (!payload.rawInput.includes('=== SOURCE DOCUMENT:') ||
+                existingTarget.brief.documents.some((d) =>
+                  payload.rawInput.includes(`=== SOURCE DOCUMENT: ${d.name} ===`)
+                ))
+            ? existingTarget.brief.documents
+            : [];
+
+      const finalBrief = hydrateLegacyBriefMetadata(
+        {
+          ...validated.data,
+          documents: preservedDocuments,
+        },
+        payload.rawInput
+      );
 
       const savedProject: ClarivoProject = {
         id: existingTarget?.id ?? `clarivo-${Date.now()}`,
@@ -512,7 +523,7 @@ export default function App() {
 
       const completed = await runEnrichmentStages(savedProject);
       if (completed) {
-        setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '' });
+        setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '', documents: [] });
         setPipelineState(null);
         setInitialBriefTab('overview');
         setActiveView('brief');
@@ -522,6 +533,7 @@ export default function App() {
           titleHint: payload.projectTitleHint || '',
           clientHint: payload.clientNameHint || '',
           targetProjectId: savedProject.id,
+          documents: preservedDocuments,
         });
       }
     } catch (err) {
@@ -544,7 +556,7 @@ export default function App() {
     try {
       const ok = await runEnrichmentStages(partial);
       if (ok) {
-        setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '' });
+        setIntakePrefill({ rawInput: '', titleHint: '', clientHint: '', documents: [] });
         setPipelineState(null);
         setInitialBriefTab('overview');
         setActiveView('brief');
@@ -984,6 +996,7 @@ export default function App() {
                   initialRawInput={intakePrefill.rawInput}
                   initialTitleHint={intakePrefill.titleHint}
                   initialClientHint={intakePrefill.clientHint}
+                  initialDocuments={intakePrefill.documents}
                   isAnalyzing={isAnalyzing}
                   pipelineState={pipelineState}
                   errorMessage={analyzeError}

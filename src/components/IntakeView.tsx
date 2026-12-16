@@ -16,6 +16,7 @@ import {
   formatClientFetchException,
   parseApiErrorResponse,
 } from '../lib/apiError.ts';
+import { extractSourceDocumentSections } from '../lib/evidence.ts';
 import { SAMPLE_REQUESTS } from '../lib/sampleRequests.ts';
 import type { SourceDocumentMeta } from '../types/clarivo.ts';
 
@@ -35,6 +36,7 @@ interface IntakeViewProps {
   initialRawInput?: string;
   initialTitleHint?: string;
   initialClientHint?: string;
+  initialDocuments?: SourceDocumentMeta[];
   isAnalyzing: boolean;
   pipelineState?: PipelineProgressState | null;
   errorMessage: string | null;
@@ -80,10 +82,56 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
+function buildInitialIntakeState(
+  initialRaw: string,
+  initialDocs: SourceDocumentMeta[] = []
+): {
+  pastedText: string;
+  restoredDocs: AttachedDocument[];
+  legacyDocsMeta: SourceDocumentMeta[];
+} {
+  const { pastedNotes, docSections } = extractSourceDocumentSections(initialRaw);
+  if (docSections.length === 0) {
+    return {
+      pastedText: initialRaw,
+      restoredDocs: [],
+      legacyDocsMeta: initialDocs,
+    };
+  }
+
+  const metaByName = new Map(
+    initialDocs.map((d) => [d.name.toLowerCase(), d])
+  );
+  const restoredDocs: AttachedDocument[] = docSections.map((sec, idx) => {
+    const existing = metaByName.get(sec.name.toLowerCase());
+    const extMatch = /\.([a-z0-9]+)$/i.exec(sec.name);
+    return {
+      id: existing?.id || `doc-restored-${idx + 1}`,
+      name: sec.name,
+      format: existing?.format || (extMatch ? extMatch[1].toUpperCase() : 'TEXT'),
+      charCount: existing?.charCount ?? sec.text.length,
+      uploadedAt: existing?.uploadedAt || new Date().toISOString(),
+      text: sec.text,
+    };
+  });
+
+  const restoredNames = new Set(restoredDocs.map((d) => d.name.toLowerCase()));
+  const legacyDocsMeta = initialDocs.filter(
+    (d) => !restoredNames.has(d.name.toLowerCase())
+  );
+
+  return {
+    pastedText: pastedNotes,
+    restoredDocs,
+    legacyDocsMeta,
+  };
+}
+
 export function IntakeView({
   initialRawInput = '',
   initialTitleHint = '',
   initialClientHint = '',
+  initialDocuments = [],
   isAnalyzing,
   pipelineState = null,
   errorMessage,
@@ -93,19 +141,28 @@ export function IntakeView({
   onCancel,
 }: IntakeViewProps) {
   const shouldReduceMotion = useReducedMotion();
-  const [rawInput, setRawInput] = useState(initialRawInput);
+  const initialState = buildInitialIntakeState(initialRawInput, initialDocuments);
+  const [rawInput, setRawInput] = useState(initialState.pastedText);
   const [projectTitleHint, setProjectTitleHint] = useState(initialTitleHint);
   const [clientNameHint, setClientNameHint] = useState(initialClientHint);
-  const [attachedDocs, setAttachedDocs] = useState<AttachedDocument[]>([]);
+  const [attachedDocs, setAttachedDocs] = useState<AttachedDocument[]>(
+    initialState.restoredDocs
+  );
+  const [preservedDocsMeta, setPreservedDocsMeta] = useState<SourceDocumentMeta[]>(
+    initialState.legacyDocsMeta
+  );
   const [isParsingFiles, setIsParsingFiles] = useState(false);
   const [localError, setLocalError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    setRawInput(initialRawInput);
+    const next = buildInitialIntakeState(initialRawInput, initialDocuments);
+    setRawInput(next.pastedText);
+    setAttachedDocs(next.restoredDocs);
+    setPreservedDocsMeta(next.legacyDocsMeta);
     setProjectTitleHint(initialTitleHint);
     setClientNameHint(initialClientHint);
-  }, [initialRawInput, initialTitleHint, initialClientHint]);
+  }, [initialRawInput, initialTitleHint, initialClientHint, initialDocuments]);
 
   const combinedInput = [
     rawInput.trim()
@@ -132,6 +189,7 @@ export function IntakeView({
     setProjectTitleHint(sample.projectTitleHint);
     setClientNameHint(sample.clientNameHint);
     setAttachedDocs([]);
+    setPreservedDocsMeta([]);
     setLocalError(null);
   };
 
@@ -191,13 +249,16 @@ export function IntakeView({
       return;
     }
     setLocalError(null);
-    const docsMeta: SourceDocumentMeta[] = attachedDocs.map((d) => ({
-      id: d.id,
-      name: d.name,
-      format: d.format,
-      charCount: d.charCount,
-      uploadedAt: d.uploadedAt,
-    }));
+    const docsMeta: SourceDocumentMeta[] = [
+      ...preservedDocsMeta,
+      ...attachedDocs.map((d) => ({
+        id: d.id,
+        name: d.name,
+        format: d.format,
+        charCount: d.charCount,
+        uploadedAt: d.uploadedAt,
+      })),
+    ];
     onAnalyze({
       rawInput: combinedInput,
       projectTitleHint: projectTitleHint.trim() || undefined,
@@ -459,7 +520,7 @@ export function IntakeView({
                   </button>
                 </div>
 
-                {attachedDocs.length > 0 && (
+                {(attachedDocs.length > 0 || preservedDocsMeta.length > 0) && (
                   <div className="mt-3 space-y-1.5">
                     {attachedDocs.map((doc) => (
                       <div
@@ -479,6 +540,33 @@ export function IntakeView({
                           type="button"
                           onClick={() =>
                             setAttachedDocs((prev) =>
+                              prev.filter((d) => d.id !== doc.id)
+                            )
+                          }
+                          className="text-[#8E9AB0] hover:text-red-400"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                    {preservedDocsMeta.map((doc) => (
+                      <div
+                        key={doc.id}
+                        className="flex items-center justify-between gap-2 rounded-lg border border-white/[0.07] bg-[#10141E] px-3 py-1.5 text-xs"
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-[#FF7135]" />
+                          <span className="truncate font-medium text-[#F1EEE7]">
+                            {doc.name}
+                          </span>
+                          <span className="font-mono text-[10px] text-[#8E9AB0]">
+                            {doc.format} · {doc.charCount.toLocaleString()} chars (prior metadata)
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setPreservedDocsMeta((prev) =>
                               prev.filter((d) => d.id !== doc.id)
                             )
                           }
@@ -599,9 +687,15 @@ export function IntakeView({
                       setProjectTitleHint('');
                       setClientNameHint('');
                       setAttachedDocs([]);
+                      setPreservedDocsMeta([]);
                       setLocalError(null);
                     }}
-                    disabled={isAnalyzing || (!rawInput && attachedDocs.length === 0)}
+                    disabled={
+                      isAnalyzing ||
+                      (!rawInput &&
+                        attachedDocs.length === 0 &&
+                        preservedDocsMeta.length === 0)
+                    }
                     className="rounded-lg border border-white/10 bg-[#050605] px-4 py-2.5 text-xs font-medium text-[#9A9E96] transition-colors hover:border-white/20 hover:text-[#F1EEE7] disabled:opacity-40 whitespace-nowrap"
                   >
                     Clear

@@ -20,6 +20,7 @@ export type ConfidenceTier = 'High' | 'Medium' | 'Low';
 export type EvidenceVerificationStatus =
   | 'verified_verbatim'
   | 'paraphrase_matched'
+  | 'scope_change_derived'
   | 'unverified_needs_review';
 
 export type ConflictResolutionStatus =
@@ -77,6 +78,12 @@ export interface MissingRequirement {
   category: string;
   classification?: RequirementClassification;
   interpretationConfidence?: ConfidenceTier;
+  evidenceQuote?: string;
+  evidenceVerified?: boolean;
+  evidenceStatus?: EvidenceVerificationStatus;
+  sourceDocument?: string;
+  demotedFromConfirmed?: boolean;
+  originalPriority?: PriorityLevel;
   status: ReviewStatus;
 }
 
@@ -117,6 +124,7 @@ export interface ScopeRiskItem {
   evidenceQuote: string;
   evidenceVerified?: boolean;
   evidenceStatus?: EvidenceVerificationStatus;
+  sourceDocument?: string;
   relatedRequirementIds?: string[];
   status: ReviewStatus;
 }

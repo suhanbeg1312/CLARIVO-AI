@@ -5,24 +5,33 @@ import { SpatialCard } from './SpatialCard.tsx';
 const RiskRadar3D = lazy(() =>
   import('./RiskRadar3D.tsx').then((m) => ({ default: m.RiskRadar3D }))
 );
+import { evaluateEditedEvidence } from '../lib/evidence.ts';
 import type {
+  EvidenceVerificationStatus,
   ImpactLevel,
   ReviewStatus,
   ScopeRiskDimension,
   ScopeRiskItem,
 } from '../types/clarivo.ts';
+import { EvidenceBadges } from './workspace/EvidenceBadges.tsx';
 
 interface ScopeRiskRadarProps {
   dimensions: ScopeRiskDimension[];
   risks: ScopeRiskItem[];
+  rawInput?: string;
   onUpdateRisk: (riskId: string, patch: Partial<ScopeRiskItem>) => void;
   onAddRisk: (risk: ScopeRiskItem) => void;
-  onInspectEvidence?: (quote: string) => void;
+  onInspectEvidence?: (
+    quote: string,
+    evidenceStatus?: EvidenceVerificationStatus,
+    sourceDocument?: string
+  ) => void;
 }
 
 export function ScopeRiskRadar({
   dimensions,
   risks,
+  rawInput,
   onUpdateRisk,
   onAddRisk,
   onInspectEvidence,
@@ -61,13 +70,40 @@ export function ScopeRiskRadar({
 
   const commitEdit = (riskId: string) => {
     if (!draftTitle.trim()) return;
+    const currentRisk = risks.find((r) => r.id === riskId);
+    const nextQuote = draftEvidence.trim() || currentRisk?.evidenceQuote || '';
+    const quoteChanged = currentRisk
+      ? nextQuote !== currentRisk.evidenceQuote.trim()
+      : true;
+
+    const evidencePatch =
+      currentRisk &&
+      (quoteChanged ||
+        (!currentRisk.evidenceStatus &&
+          currentRisk.evidenceStatus !== 'scope_change_derived')) &&
+      (quoteChanged || currentRisk.evidenceStatus !== 'scope_change_derived')
+        ? evaluateEditedEvidence(nextQuote, rawInput ?? '', {
+            kind: 'risk',
+            previousSourceDocument: currentRisk.sourceDocument,
+          })
+        : { evidenceQuote: nextQuote };
+
     onUpdateRisk(riskId, {
       title: draftTitle.trim(),
       dimension: draftDimension.trim() || 'Scope Creep',
       severity: draftSeverity,
       likelihood: draftLikelihood,
       mitigation: draftMitigation.trim(),
-      evidenceQuote: draftEvidence.trim(),
+      evidenceQuote: evidencePatch.evidenceQuote,
+      ...('evidenceVerified' in evidencePatch
+        ? {
+            evidenceVerified: evidencePatch.evidenceVerified,
+            evidenceStatus: evidencePatch.evidenceStatus,
+            ...(evidencePatch.sourceDocument
+              ? { sourceDocument: evidencePatch.sourceDocument }
+              : {}),
+          }
+        : {}),
     });
     setEditingId(null);
   };
@@ -88,6 +124,7 @@ export function ScopeRiskRadar({
       mitigation: newMitigation.trim(),
       evidenceQuote: 'Added manually during architect review.',
       evidenceVerified: false,
+      evidenceStatus: 'unverified_needs_review',
       status: 'approved',
     });
     setNewTitle('');
@@ -384,6 +421,14 @@ export function ScopeRiskRadar({
                           </span>
                         </div>
 
+                        <div className="mb-1.5">
+                          <EvidenceBadges
+                            evidenceStatus={risk.evidenceStatus}
+                            evidenceVerified={risk.evidenceVerified}
+                            sourceDocument={risk.sourceDocument}
+                          />
+                        </div>
+
                         <h4 className="mt-1 text-sm font-medium text-[#F7F5EE]">
                           {risk.title}
                         </h4>
@@ -392,15 +437,24 @@ export function ScopeRiskRadar({
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#7B8290]">
                           <span className="italic">&ldquo;{risk.evidenceQuote}&rdquo;</span>
-                          {onInspectEvidence && risk.evidenceVerified && (
-                            <button
-                              type="button"
-                              onClick={() => onInspectEvidence(risk.evidenceQuote)}
-                              className="text-[11px] font-medium text-[#FF7135] hover:underline"
-                            >
-                              Verify in source
-                            </button>
-                          )}
+                          {onInspectEvidence &&
+                            risk.evidenceStatus !== 'scope_change_derived' && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  onInspectEvidence(
+                                    risk.evidenceQuote,
+                                    risk.evidenceStatus,
+                                    risk.sourceDocument
+                                  )
+                                }
+                                className="text-[11px] font-medium text-[#FF7135] hover:underline"
+                              >
+                                {risk.evidenceVerified === false
+                                  ? 'Check source'
+                                  : 'Verify in source'}
+                              </button>
+                            )}
                         </div>
                       </div>
 

@@ -4,10 +4,13 @@ import {
   ArrowRight,
   CheckCircle2,
   ExternalLink,
+  FileSearch,
+  GitPullRequestArrow,
   Search,
 } from 'lucide-react';
 import type {
   AnalysisBrief,
+  EvidenceVerificationStatus,
   RequirementClassification,
   ReviewStatus,
 } from '../../types/clarivo.ts';
@@ -15,7 +18,11 @@ import { SpatialCard } from '../SpatialCard.tsx';
 
 interface TraceabilityPanelProps {
   brief: AnalysisBrief;
-  onInspectEvidence: (quote: string) => void;
+  onInspectEvidence: (
+    quote: string,
+    evidenceStatus?: EvidenceVerificationStatus,
+    sourceDocument?: string
+  ) => void;
   onNavigateTab: (
     tab:
       | 'overview'
@@ -38,7 +45,8 @@ interface TraceRow {
   classification: RequirementClassification;
   status: ReviewStatus;
   sourceQuote: string | null;
-  evidenceVerified: boolean;
+  evidenceStatus?: EvidenceVerificationStatus;
+  sourceDocument?: string;
   linkedRisks: { id: string; title: string; severity: string }[];
   linkedDeliverables: { id: string; title: string; criteria: string; completed: boolean }[];
   linkedTestCases: { id: string; code: string; title: string; status: ReviewStatus }[];
@@ -76,7 +84,12 @@ export function TraceabilityPanel({
         classification: (r.classification || 'Explicit') as RequirementClassification,
         status: r.status,
         sourceQuote: r.evidenceQuote,
-        evidenceVerified: r.evidenceVerified !== false,
+        evidenceStatus:
+          r.evidenceStatus ||
+          (r.evidenceVerified === false
+            ? ('unverified_needs_review' as const)
+            : ('verified_verbatim' as const)),
+        sourceDocument: r.sourceDocument,
       })),
       ...brief.ambiguousRequirements.map((a, i) => ({
         id: a.id,
@@ -88,7 +101,12 @@ export function TraceabilityPanel({
         classification: (a.classification || 'Inferred') as RequirementClassification,
         status: a.status,
         sourceQuote: a.evidenceQuote,
-        evidenceVerified: Boolean(a.evidenceVerified),
+        evidenceStatus:
+          a.evidenceStatus ||
+          (a.evidenceVerified
+            ? ('verified_verbatim' as const)
+            : ('unverified_needs_review' as const)),
+        sourceDocument: a.sourceDocument,
       })),
       ...brief.missingRequirements.map((m, i) => ({
         id: m.id,
@@ -104,8 +122,11 @@ export function TraceabilityPanel({
         description: m.description,
         classification: 'Missing' as RequirementClassification,
         status: m.status,
-        sourceQuote: null,
-        evidenceVerified: false,
+        sourceQuote: m.evidenceQuote || null,
+        evidenceStatus: m.evidenceQuote
+          ? m.evidenceStatus || 'unverified_needs_review'
+          : undefined,
+        sourceDocument: m.sourceDocument,
       })),
     ];
 
@@ -283,27 +304,49 @@ export function TraceabilityPanel({
                     <td className="max-w-xs py-3.5 pr-4">
                       {row.sourceQuote ? (
                         <div>
-                          <div className="flex items-center gap-1 text-[10px]">
-                            {row.evidenceVerified ? (
+                          <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                            {row.evidenceStatus === 'verified_verbatim' ? (
                               <span className="inline-flex items-center gap-1 text-emerald-300">
-                                <CheckCircle2 className="h-3 w-3" /> Verified Quote
+                                <CheckCircle2 className="h-3 w-3" /> Verified Verbatim
+                              </span>
+                            ) : row.evidenceStatus === 'paraphrase_matched' ? (
+                              <span className="inline-flex items-center gap-1 text-[#FFB067]">
+                                <FileSearch className="h-3 w-3" /> Paraphrase Matched
+                              </span>
+                            ) : row.evidenceStatus === 'scope_change_derived' ? (
+                              <span className="inline-flex items-center gap-1 text-[#D0FF69]">
+                                <GitPullRequestArrow className="h-3 w-3" /> Scope Change Derived
                               </span>
                             ) : (
                               <span className="inline-flex items-center gap-1 text-amber-300">
-                                <AlertTriangle className="h-3 w-3" /> Unverified
+                                <AlertTriangle className="h-3 w-3" /> Unverified · Human Review
                               </span>
+                            )}
+                            {row.sourceDocument && (
+                              <span className="text-[#9A9E96]">({row.sourceDocument})</span>
                             )}
                           </div>
                           <p className="mt-1 line-clamp-2 italic text-[11px] text-[#B6BCC8]">
                             &ldquo;{row.sourceQuote}&rdquo;
                           </p>
-                          <button
-                            type="button"
-                            onClick={() => onInspectEvidence(row.sourceQuote!)}
-                            className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#FF7135] hover:underline"
-                          >
-                            Inspect Source <ExternalLink className="h-2.5 w-2.5" />
-                          </button>
+                          {row.evidenceStatus !== 'scope_change_derived' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onInspectEvidence(
+                                  row.sourceQuote!,
+                                  row.evidenceStatus,
+                                  row.sourceDocument
+                                )
+                              }
+                              className="mt-1 inline-flex items-center gap-1 text-[10px] font-medium text-[#FF7135] hover:underline"
+                            >
+                              {row.evidenceStatus === 'unverified_needs_review'
+                                ? 'Check Source'
+                                : 'Inspect Source'}{' '}
+                              <ExternalLink className="h-2.5 w-2.5" />
+                            </button>
+                          )}
                         </div>
                       ) : (
                         <span className="text-[11px] text-[#7B8290]">
@@ -414,7 +457,13 @@ export function TraceabilityPanel({
               {row.sourceQuote && (
                 <button
                   type="button"
-                  onClick={() => onInspectEvidence(row.sourceQuote!)}
+                  onClick={() =>
+                    onInspectEvidence(
+                      row.sourceQuote!,
+                      row.evidenceStatus,
+                      row.sourceDocument
+                    )
+                  }
                   className="mt-1.5 block text-left italic text-[11px] text-[#9A9E96] underline"
                 >
                   &ldquo;{row.sourceQuote}&rdquo;
