@@ -30,6 +30,25 @@ export const DeliverablePhaseSchema = z
 export const RequirementClassificationSchema = z
   .enum(['Explicit', 'Inferred', 'Missing']);
 
+export const RequirementTypeSchema = z.enum([
+  'Functional',
+  'Non-Functional',
+  'Constraint',
+]);
+
+export const NfrCategorySchema = z.enum([
+  'Security',
+  'Performance',
+  'Scalability',
+  'Availability',
+  'Compliance',
+  'Compatibility',
+  'Accessibility',
+  'Observability',
+  'Data',
+  'General',
+]);
+
 export const ConfidenceTierSchema = z.enum(['High', 'Medium', 'Low']);
 
 export const EvidenceVerificationStatusSchema = z.enum([
@@ -59,8 +78,11 @@ export const ConfirmedRequirementSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   category: z.string().min(1),
+  requirementType: RequirementTypeSchema.optional(),
+  nfrCategory: NfrCategorySchema.optional(),
+  acceptanceCriteria: z.array(z.string()).optional(),
   priority: PriorityLevelSchema,
-  evidenceQuote: z.string().min(1),
+  evidenceQuote: z.string().default(''),
   evidenceVerified: z.boolean().optional(),
   evidenceStatus: EvidenceVerificationStatusSchema.optional(),
   interpretationConfidence: ConfidenceTierSchema.optional(),
@@ -74,9 +96,13 @@ export const AmbiguousRequirementSchema = z.object({
   reqCode: z.string().optional(),
   title: z.string().min(1),
   description: z.string().min(1),
+  requirementType: RequirementTypeSchema.optional(),
+  nfrCategory: NfrCategorySchema.optional(),
+  acceptanceCriteria: z.array(z.string()).optional(),
+  suggestedAcceptanceCriteria: z.array(z.string()).optional(),
   ambiguityReason: z.string().min(1),
   suggestedInterpretation: z.string().min(1),
-  evidenceQuote: z.string().min(1),
+  evidenceQuote: z.string().default(''),
   evidenceVerified: z.boolean().optional(),
   evidenceStatus: EvidenceVerificationStatusSchema.optional(),
   interpretationConfidence: ConfidenceTierSchema.optional(),
@@ -93,6 +119,9 @@ export const MissingRequirementSchema = z.object({
   rationale: z.string().min(1),
   impact: ImpactLevelSchema,
   category: z.string().min(1),
+  requirementType: RequirementTypeSchema.optional(),
+  nfrCategory: NfrCategorySchema.optional(),
+  acceptanceCriteria: z.array(z.string()).optional(),
   classification: RequirementClassificationSchema.optional(),
   interpretationConfidence: ConfidenceTierSchema.optional(),
   evidenceQuote: z.string().optional(),
@@ -138,7 +167,7 @@ export const ScopeRiskItemSchema = z.object({
   severity: ImpactLevelSchema,
   likelihood: ImpactLevelSchema,
   mitigation: z.string().min(1),
-  evidenceQuote: z.string().min(1),
+  evidenceQuote: z.string().default(''),
   evidenceVerified: z.boolean().optional(),
   evidenceStatus: EvidenceVerificationStatusSchema.optional(),
   sourceDocument: z.string().optional(),
@@ -273,6 +302,24 @@ export const ProjectSuggestionSchema = z.object({
   status: z.enum(['open', 'done', 'dismissed']).default('open'),
 });
 
+export const BriefAssumptionSchema = z.object({
+  id: z.string().min(1),
+  statement: z.string().min(1),
+  basis: z.string().min(1),
+  riskIfWrong: z.string().min(1),
+  relatedRequirementIds: z.array(z.string()).optional().default([]),
+  status: ReviewStatusSchema,
+});
+
+export const BriefConstraintSchema = z.object({
+  id: z.string().min(1),
+  category: z.string().min(1),
+  statement: z.string().min(1),
+  impact: z.string().min(1),
+  evidenceQuote: z.string().optional(),
+  sourceDocument: z.string().optional(),
+});
+
 export const ReadinessBreakdownSchema = z.object({
   clarity: z.number().transform(clampScore),
   completeness: z.number().transform(clampScore),
@@ -305,6 +352,8 @@ export const AnalysisBriefSchema = z.object({
   testCases: z.array(GeneratedTestCaseSchema).optional().default([]),
   documents: z.array(SourceDocumentMetaSchema).optional().default([]),
   suggestions: z.array(ProjectSuggestionSchema).optional().default([]),
+  assumptions: z.array(BriefAssumptionSchema).optional().default([]),
+  constraints: z.array(BriefConstraintSchema).optional().default([]),
 });
 
 export const ClarivoProjectSchema = z.object({

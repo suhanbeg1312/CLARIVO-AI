@@ -1,10 +1,15 @@
 import type {
   AnalysisBrief,
+  BriefAssumption,
   BriefConflict,
+  BriefConstraint,
   ConfidenceTier,
   EvidenceVerificationStatus,
+  NfrCategory,
   ProjectSuggestion,
   RequirementClassification,
+  RequirementType,
+  ScopeRiskItem,
   SourceDocumentMeta,
 } from '../types/clarivo.ts';
 
@@ -117,7 +122,10 @@ export function findSourceDocumentForQuote(
   for (let i = 0; i < markers.length; i++) {
     const end = i + 1 < markers.length ? markers[i + 1].headerStart : rawInput.length;
     const chunk = rawInput.slice(markers[i].contentStart, end);
-    if (verifyQuoteMatch(quote, chunk) !== 'none') {
+    if (
+      verifyQuoteMatch(quote, chunk) !== 'none' ||
+      hasGroundedPartialPhraseMatch(quote, chunk)
+    ) {
       return markers[i].name;
     }
   }
@@ -774,21 +782,166 @@ function extractSourceCandidateSpans(rawInput: string): CandidateSpan[] {
   return spans;
 }
 
+function normalizeQuotesPreservingLength(text: string): string {
+  return text.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"');
+}
+
+interface WordBoundedOccurrence {
+  start: number;
+  end: number;
+  matchedText: string;
+  isCompleteSpan: boolean;
+}
+
+function isCompleteSentenceOrClauseSpan(
+  source1to1: string,
+  start: number,
+  end: number
+): boolean {
+  const matchedText = source1to1.slice(start, end);
+  const before = source1to1.slice(0, start);
+  const after = source1to1.slice(end);
+
+  const leftBoundaryOk =
+    before.trim().length === 0 ||
+    /(?:^|[\n.!?;:]|===\s*SOURCE DOCUMENT:[^\n]+===)\s*["'(]*$/i.test(before) ||
+    /(?:^|\n)\s*(?:[-*•]|\d+[.)])\s+["'(]*$/.test(before) ||
+    /,\s+(?:and|but|while|whereas)\s+["'(]*$/i.test(before);
+
+  if (!leftBoundaryOk) return false;
+
+  const matchedEndsWithTerminal = /[.!?;]\s*$/.test(matchedText);
+  if (matchedEndsWithTerminal) {
+    return !/^\d/.test(after) && /^["')]*(?:$|\s)/.test(after);
+  }
+
+  return (
+    /^["')]*(?:$|\s*(?:\n|===\s*SOURCE DOCUMENT:))/i.test(after) ||
+    /^["')]*(?:[.!?]+(?!\d)|;)/.test(after) ||
+    /^["')]*,\s+(?:and|but|while|whereas)\b/i.test(after)
+  );
+}
+
+function findWordBoundedOccurrences(
+  quote: string,
+  rawInput: string,
+  minLength = 6
+): WordBoundedOccurrence[] {
+  const trimmed = quote.trim();
+  const normQuote = normalizeForMatch(trimmed);
+  if (!rawInput || normQuote.length < minLength) return [];
+
+  const source1to1 = normalizeQuotesPreservingLength(rawInput);
+  const quote1to1 = normalizeQuotesPreservingLength(trimmed);
+  const candidates = [quote1to1, quote1to1.replace(/[.!?]+$/, '').trim()].filter(
+    (c, idx, arr) =>
+      normalizeForMatch(c).length >= minLength && arr.indexOf(c) === idx
+  );
+
+  const occurrences: WordBoundedOccurrence[] = [];
+  const seenRanges = new Set<string>();
+
+  for (const candidate of candidates) {
+    const tokens = candidate
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((tok) => tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (tokens.length === 0) continue;
+
+    let regex: RegExp;
+    try {
+      regex = new RegExp(tokens.join('\\s+'), 'gi');
+    } catch {
+      continue;
+    }
+
+    let match: RegExpExecArray | null;
+    while ((match = regex.exec(source1to1)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+      const matchedText = rawInput.slice(start, end);
+      const firstChar = matchedText[0] ?? '';
+      const lastChar = matchedText[matchedText.length - 1] ?? '';
+
+      const startBoundaryOk =
+        !/[A-Za-z0-9]/.test(firstChar) ||
+        start === 0 ||
+        !/[A-Za-z0-9]/.test(source1to1[start - 1]);
+      const endBoundaryOk =
+        !/[A-Za-z0-9]/.test(lastChar) ||
+        end === source1to1.length ||
+        !/[A-Za-z0-9]/.test(source1to1[end]);
+
+      if (!startBoundaryOk || !endBoundaryOk) {
+        if (match[0].length === 0) regex.lastIndex += 1;
+        continue;
+      }
+
+      const key = `${start}:${end}`;
+      if (!seenRanges.has(key)) {
+        seenRanges.add(key);
+        occurrences.push({
+          start,
+          end,
+          matchedText,
+          isCompleteSpan: isCompleteSentenceOrClauseSpan(source1to1, start, end),
+        });
+      }
+    }
+  }
+
+  return occurrences;
+}
+
+function hasGroundedPartialPhraseMatch(quote: string, rawInput: string): boolean {
+  const occurrences = findWordBoundedOccurrences(quote, rawInput, 6);
+  if (occurrences.length === 0) return false;
+  const wordTokens = normalizeForMatch(quote).split(/\s+/).filter(Boolean);
+  return wordTokens.length >= 2;
+}
+
+function isTruncatedFragmentAgainstSourceSegment(
+  quote: string,
+  segment: string
+): boolean {
+  const occurrences = findWordBoundedOccurrences(quote, segment, 6);
+  if (occurrences.length === 0) return false;
+
+  for (const occ of occurrences) {
+    if (occ.isCompleteSpan) return false;
+    const before = segment.slice(0, occ.start).trim();
+    const after = segment.slice(occ.end).trim();
+    if (after.length > 0 && !/^[.!?;]+$/.test(after)) {
+      return true;
+    }
+    if (
+      before.length > 0 &&
+      /\b(?:not|never|no|without|unless|except|only|if|when|while|although)\b/i.test(
+        before
+      )
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function verifyQuoteMatch(
   quote: string,
   rawInput: string
 ): 'verbatim' | 'paraphrase' | 'none' {
   const normQuote = normalizeForMatch(quote);
   if (normQuote.length < 6) return 'none';
-  const normSource = normalizeForMatch(rawInput);
-  if (normSource.includes(normQuote)) return 'verbatim';
 
-  const normQuoteNoTrailingPunct = normQuote.replace(/[.!?]+$/, '').trim();
-  if (
-    normQuoteNoTrailingPunct.length >= 6 &&
-    normSource.includes(normQuoteNoTrailingPunct)
-  ) {
+  const occurrences = findWordBoundedOccurrences(quote, rawInput, 6);
+  if (occurrences.some((occ) => occ.isCompleteSpan)) {
     return 'verbatim';
+  }
+
+  // If the quote already appears verbatim inside rawInput only as an incomplete/truncated
+  // fragment (not a complete sentence or independent clause), never promote it via paraphrase matching.
+  if (occurrences.length > 0) {
+    return 'none';
   }
 
   const spans = extractSourceCandidateSpans(rawInput);
@@ -814,8 +967,8 @@ export interface SourceHighlightSpan {
 
 /**
  * Finds the exact character range in `rawInput` to highlight for a quote.
- * Handles exact case-insensitive substrings, whitespace/smart-quote differences,
- * and strictly verified paraphrase-matched sentences. Never highlights unverified claims.
+ * Enforces word boundaries and distinguishes complete sentence/clause verbatim
+ * matches from grounded partial phrases and strictly verified paraphrases.
  */
 export function findHighlightSpanInSource(
   rawInput: string,
@@ -824,54 +977,30 @@ export function findHighlightSpanInSource(
   const trimmed = quote?.trim() ?? '';
   if (!rawInput || trimmed.length < 4) return null;
 
-  // 1. Exact case-insensitive substring (or without trailing sentence punctuation)
-  const candidates = [trimmed, trimmed.replace(/[.!?]+$/, '').trim()].filter(
-    (c, idx, arr) => c.length >= 4 && arr.indexOf(c) === idx
-  );
-
-  for (const candidate of candidates) {
-    const directIdx = rawInput.toLowerCase().indexOf(candidate.toLowerCase());
-    if (directIdx >= 0) {
+  // 1. Word-bounded substring match: complete sentence/clause => 'verbatim';
+  // grounded partial phrase / incomplete fragment => 'paraphrase' (never 'verbatim').
+  const occurrences = findWordBoundedOccurrences(trimmed, rawInput, 4);
+  if (occurrences.length > 0) {
+    const completeMatch = occurrences.find((occ) => occ.isCompleteSpan);
+    if (completeMatch) {
       return {
-        start: directIdx,
-        end: directIdx + candidate.length,
+        start: completeMatch.start,
+        end: completeMatch.end,
         matchType: 'verbatim',
-        matchedText: rawInput.slice(directIdx, directIdx + candidate.length),
+        matchedText: completeMatch.matchedText,
       };
     }
 
-    // 2. Whitespace & smart-quote flexible verbatim regex
-    const rawTokens = candidate
-      .replace(/[\u2018\u2019]/g, "'")
-      .replace(/[\u201C\u201D]/g, '"')
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((tok) =>
-        tok
-          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-          .replace(/'/g, "['\u2018\u2019]")
-          .replace(/"/g, '["\u201C\u201D]')
-      );
-
-    if (rawTokens.length >= 2) {
-      try {
-        const flexibleRegex = new RegExp(rawTokens.join('\\s+'), 'i');
-        const found = flexibleRegex.exec(rawInput);
-        if (found) {
-          return {
-            start: found.index,
-            end: found.index + found[0].length,
-            matchType: 'verbatim',
-            matchedText: found[0],
-          };
-        }
-      } catch {
-        // Fall through to strict paraphrase span search
-      }
-    }
+    const partialMatch = occurrences[0];
+    return {
+      start: partialMatch.start,
+      end: partialMatch.end,
+      matchType: 'paraphrase',
+      matchedText: partialMatch.matchedText,
+    };
   }
 
-  // 3. Strictly verified paraphrase span only (matches verifyQuoteMatch semantics)
+  // 2. Strictly verified paraphrase span only (matches verifyQuoteMatch semantics)
   const spans = extractSourceCandidateSpans(rawInput);
   let bestSpan: (CandidateSpan & { score: number }) | null = null;
 
@@ -926,7 +1055,8 @@ function findBestMatchingExcerpt(
   if (bestScore < 0.35 || !bestSegment) return null;
   if (
     evidenceQuoteToProtect &&
-    hasUnsupportedClaimTokens(evidenceQuoteToProtect, bestSegment)
+    (hasUnsupportedClaimTokens(evidenceQuoteToProtect, bestSegment) ||
+      isTruncatedFragmentAgainstSourceSegment(evidenceQuoteToProtect, bestSegment))
   ) {
     return null;
   }
@@ -971,6 +1101,25 @@ export function evaluateEditedEvidence(
   }
 ): EditedEvidenceEvaluation {
   const trimmedQuote = nextQuote.trim();
+  if (!trimmedQuote) {
+    const classification: RequirementClassification | undefined =
+      options.kind === 'confirmed'
+        ? 'Inferred'
+        : options.kind === 'ambiguous'
+          ? 'Inferred'
+          : options.kind === 'missing'
+            ? 'Missing'
+            : undefined;
+    return {
+      evidenceQuote: '',
+      evidenceVerified: false,
+      evidenceStatus: 'unverified_needs_review',
+      interpretationConfidence: options.kind === 'missing' ? 'Medium' : 'Low',
+      ...(classification ? { classification } : {}),
+      sourceDocument: undefined,
+    };
+  }
+
   const match = rawInput ? verifyQuoteMatch(trimmedQuote, rawInput) : 'none';
   const evidenceStatus = toEvidenceStatus(match);
   const evidenceVerified = match !== 'none';
@@ -1034,6 +1183,256 @@ export function getNextReqCode(brief: AnalysisBrief, offset = 0): string {
   return formatted;
 }
 
+export function normalizeOptionalCriteriaList(
+  criteria?: string[]
+): string[] | undefined {
+  if (!Array.isArray(criteria)) return undefined;
+  const seen = new Set<string>();
+  const cleaned: string[] = [];
+  for (const item of criteria) {
+    if (typeof item !== 'string') continue;
+    const trimmed = item.trim().replace(/^[-*•]\s+/, '').trim();
+    if (!trimmed) continue;
+    const key = trimmed.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    cleaned.push(trimmed);
+    if (cleaned.length >= 6) break;
+  }
+  return cleaned.length > 0 ? cleaned : undefined;
+}
+
+const VALID_NFR_CATEGORIES = new Set<NfrCategory>([
+  'Security',
+  'Performance',
+  'Scalability',
+  'Availability',
+  'Compliance',
+  'Compatibility',
+  'Accessibility',
+  'Observability',
+  'Data',
+  'General',
+]);
+
+const COMPATIBILITY_NFR_PATTERN =
+  /\b(compatib(?:ility|le)|cross-?browser|browser support|web browsers?|chrome|safari|firefox|edge|mobile browsers?|ios safari|android chrome|device support|operating systems?|os support)\b/;
+
+const ACCESSIBILITY_NFR_PATTERN =
+  /\b(wcag|accessibility|accessible|screen ?reader|aria|keyboard navigation|a11y|assistive|color contrast|alt text|captioning)\b/;
+
+export function inferNfrCategory(input: {
+  nfrCategory?: NfrCategory;
+  category?: string;
+  title?: string;
+  description?: string;
+}): NfrCategory {
+  const combined = `${input.category || ''} ${input.title || ''} ${input.description || ''}`.toLowerCase();
+
+  // Never classify browser/device/OS compatibility under Accessibility unless explicit accessibility cues exist.
+  if (
+    input.nfrCategory === 'Accessibility' &&
+    COMPATIBILITY_NFR_PATTERN.test(combined) &&
+    !ACCESSIBILITY_NFR_PATTERN.test(combined)
+  ) {
+    return 'Compatibility';
+  }
+
+  if (
+    input.nfrCategory &&
+    VALID_NFR_CATEGORIES.has(input.nfrCategory) &&
+    input.nfrCategory !== 'General'
+  ) {
+    return input.nfrCategory;
+  }
+  if (
+    /\b(gdpr|hipaa|soc ?2|pci-?dss|iso ?27001|ferpa|ccpa|compliance|regulatory|data residency|retention policy|retain(?:ed)? for \d+\s+year)\b/.test(
+      combined
+    )
+  ) {
+    return 'Compliance';
+  }
+  if (
+    /\b(encrypt|encryption|aes|tls|ssl|rbac|role-?based access|audit log|owasp|xss|csrf|mfa|2fa|multi-?factor|sso|single sign-?on|rate limit|penetration|zero-?trust|vulnerability|security)\b/.test(
+      combined
+    )
+  ) {
+    return 'Security';
+  }
+  if (
+    /\b(latency|response time|load time|throughput|rps|qps|p95|p99|under \d+\s*(?:ms|millisecond|second)s?|sub-?second|caching|page load|sla)\b/.test(
+      combined
+    )
+  ) {
+    return 'Performance';
+  }
+  if (
+    /\b(scalab|concurrent user|horizontal scal|auto-?scal|load balanc|high volume|sharding)\b/.test(
+      combined
+    )
+  ) {
+    return 'Scalability';
+  }
+  if (
+    /\b(uptime|availability|99\.\d+%|failover|disaster recovery|rpo|rto|high availability|redundanc|multi-?region)\b/.test(
+      combined
+    )
+  ) {
+    return 'Availability';
+  }
+  if (COMPATIBILITY_NFR_PATTERN.test(combined)) {
+    return 'Compatibility';
+  }
+  if (ACCESSIBILITY_NFR_PATTERN.test(combined)) {
+    return 'Accessibility';
+  }
+  if (
+    /\b(observability|telemetry|metrics|distributed tracing|alerting|health check|datadog|sentry|monitoring)\b/.test(
+      combined
+    )
+  ) {
+    return 'Observability';
+  }
+  if (
+    /\b(data retention|archival|backup|immutable storage|write-once|encryption at rest|data migration)\b/.test(
+      combined
+    )
+  ) {
+    return 'Data';
+  }
+  return 'General';
+}
+
+export function inferRequirementType(input: {
+  requirementType?: RequirementType;
+  nfrCategory?: NfrCategory;
+  category?: string;
+  title?: string;
+  description?: string;
+}): RequirementType {
+  if (
+    input.requirementType === 'Functional' ||
+    input.requirementType === 'Non-Functional' ||
+    input.requirementType === 'Constraint'
+  ) {
+    return input.requirementType;
+  }
+  if (input.nfrCategory) {
+    return 'Non-Functional';
+  }
+
+  const category = (input.category || '').toLowerCase();
+  const combined = `${category} ${input.title || ''} ${input.description || ''}`.toLowerCase();
+
+  if (
+    /\b(constraint|budget|timeline|deadline|contract|vendor|hosting|platform)\b/.test(
+      category
+    ) ||
+    /\b(budget cap|fixed budget|fixed deadline|hard deadline|launch by|go-live date|must (?:run|deploy|host|be hosted) (?:on|in|within)|vendor lock|hosted exclusively on)\b/.test(
+      combined
+    )
+  ) {
+    return 'Constraint';
+  }
+
+  if (
+    /\b(non-?functional|nfr|security|performance|scalability|availability|compliance|compatibility|accessibility|observability|reliability|sla|privacy|infrastructure|devops)\b/.test(
+      category
+    ) ||
+    /\b(encrypt|encryption|aes-?\d+|tls|ssl|rbac|role-?based access|audit log|owasp|xss|csrf|gdpr|hipaa|soc ?2|pci-?dss|iso ?27001|wcag|compatib(?:ility|le)|cross-?browser|browser support|mobile browsers?|uptime|99\.\d+%|failover|disaster recovery|latency|response time|load time|under \d+\s*(?:ms|millisecond|second)s?|p95|p99|concurrent user|auto-?scal|immutable storage|write-once|retain(?:ed)? for \d+\s+year|observability|distributed tracing)\b/.test(
+      combined
+    )
+  ) {
+    return 'Non-Functional';
+  }
+
+  return 'Functional';
+}
+
+export interface ResolvedRequirementInfo {
+  id: string;
+  reqCode: string;
+  title: string;
+  kind: 'confirmed' | 'ambiguous' | 'missing';
+  label: string;
+}
+
+export function resolveRequirementInfo(
+  brief: Pick<
+    AnalysisBrief,
+    'confirmedRequirements' | 'ambiguousRequirements' | 'missingRequirements'
+  >,
+  requirementIdOrCode: string
+): ResolvedRequirementInfo | null {
+  const query = requirementIdOrCode?.trim();
+  if (!query) return null;
+  const lowerQuery = query.toLowerCase();
+
+  const entries: Array<{
+    id: string;
+    reqCode: string;
+    title: string;
+    kind: 'confirmed' | 'ambiguous' | 'missing';
+  }> = [];
+
+  brief.confirmedRequirements.forEach((r, idx) => {
+    entries.push({
+      id: r.id,
+      reqCode: r.reqCode || `REQ-${String(idx + 1).padStart(3, '0')}`,
+      title: r.title,
+      kind: 'confirmed',
+    });
+  });
+
+  const ambOffset = brief.confirmedRequirements.length;
+  brief.ambiguousRequirements.forEach((a, idx) => {
+    entries.push({
+      id: a.id,
+      reqCode: a.reqCode || `REQ-${String(ambOffset + idx + 1).padStart(3, '0')}`,
+      title: a.title,
+      kind: 'ambiguous',
+    });
+  });
+
+  const missOffset = ambOffset + brief.ambiguousRequirements.length;
+  brief.missingRequirements.forEach((m, idx) => {
+    entries.push({
+      id: m.id,
+      reqCode: m.reqCode || `REQ-${String(missOffset + idx + 1).padStart(3, '0')}`,
+      title: m.title,
+      kind: 'missing',
+    });
+  });
+
+  const match =
+    entries.find((e) => e.id === query) ||
+    entries.find((e) => e.reqCode.toLowerCase() === lowerQuery) ||
+    entries.find((e) => e.id === `miss-unverified-${query}`) ||
+    (query.startsWith('miss-unverified-')
+      ? entries.find((e) => e.id === query.slice('miss-unverified-'.length))
+      : undefined);
+
+  if (!match) return null;
+  return {
+    ...match,
+    label: `${match.reqCode} · ${match.title}`,
+  };
+}
+
+export function resolveRequirementLabel(
+  brief: Pick<
+    AnalysisBrief,
+    'confirmedRequirements' | 'ambiguousRequirements' | 'missingRequirements'
+  >,
+  requirementIdOrCode: string,
+  options: { includeTitle?: boolean; separator?: string } = {}
+): string {
+  const { includeTitle = true, separator = ' · ' } = options;
+  const info = resolveRequirementInfo(brief, requirementIdOrCode);
+  if (!info) return requirementIdOrCode;
+  return includeTitle ? `${info.reqCode}${separator}${info.title}` : info.reqCode;
+}
+
 export function migrateRequirementReferences(
   brief: AnalysisBrief,
   idMap: Map<string, string>
@@ -1072,6 +1471,132 @@ export function migrateRequirementReferences(
       ...tc,
       relatedReqId: remapId(tc.relatedReqId),
     })),
+    assumptions: (brief.assumptions || []).map((assumption) => {
+      const mapped = remapList(assumption.relatedRequirementIds);
+      return mapped
+        ? { ...assumption, relatedRequirementIds: mapped }
+        : assumption;
+    }),
+  };
+}
+
+/**
+ * Validates and prunes broken or non-existent requirement references across
+ * questions, deliverables, risks, conflicts, assumptions, dependencies, and test cases.
+ * Resolves REQ-NNN codes to internal IDs when possible and removes dangling IDs.
+ */
+export function sanitizeBriefRelationships(brief: AnalysisBrief): AnalysisBrief {
+  const validReqIds = new Set<string>();
+  const codeToId = new Map<string, string>();
+  const idToCode = new Map<string, string>();
+
+  const registerReq = (id: string, reqCode?: string) => {
+    validReqIds.add(id);
+    if (reqCode) {
+      codeToId.set(reqCode.toLowerCase(), id);
+      idToCode.set(id, reqCode);
+    }
+  };
+
+  brief.confirmedRequirements.forEach((r, idx) =>
+    registerReq(r.id, r.reqCode || `REQ-${String(idx + 1).padStart(3, '0')}`)
+  );
+  const ambOffset = brief.confirmedRequirements.length;
+  brief.ambiguousRequirements.forEach((a, idx) =>
+    registerReq(
+      a.id,
+      a.reqCode || `REQ-${String(ambOffset + idx + 1).padStart(3, '0')}`
+    )
+  );
+  const missOffset = ambOffset + brief.ambiguousRequirements.length;
+  brief.missingRequirements.forEach((m, idx) =>
+    registerReq(
+      m.id,
+      m.reqCode || `REQ-${String(missOffset + idx + 1).padStart(3, '0')}`
+    )
+  );
+
+  const resolveValidId = (rawId: string): string | null => {
+    const trimmed = typeof rawId === 'string' ? rawId.trim() : '';
+    if (!trimmed) return null;
+    if (validReqIds.has(trimmed)) return trimmed;
+    const byCode = codeToId.get(trimmed.toLowerCase());
+    if (byCode && validReqIds.has(byCode)) return byCode;
+    return null;
+  };
+
+  const pruneIds = (ids?: string[]): string[] | undefined => {
+    if (!Array.isArray(ids)) return undefined;
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const id of ids) {
+      const resolved = resolveValidId(id);
+      if (resolved && !seen.has(resolved)) {
+        seen.add(resolved);
+        out.push(resolved);
+      }
+    }
+    return out;
+  };
+
+  const isComponentTargetId = (id: string) => /^comp-[a-z0-9-]+$/i.test(id.trim());
+
+  const sanitizedDependencies = (brief.dependencies || []).flatMap((dep) => {
+    const src = resolveValidId(dep.sourceId);
+    if (!src) return [];
+    const trimmedTarget = dep.targetId?.trim() || '';
+    const resolvedTarget = resolveValidId(trimmedTarget);
+    const target =
+      resolvedTarget || (isComponentTargetId(trimmedTarget) ? trimmedTarget : null);
+    if (!target || src === target) return [];
+    return [
+      {
+        ...dep,
+        sourceId: src,
+        targetId: target,
+      },
+    ];
+  });
+
+  const sanitizedTestCases = (brief.testCases || []).flatMap((tc) => {
+    const resolved =
+      resolveValidId(tc.relatedReqId) ||
+      (tc.relatedReqCode ? resolveValidId(tc.relatedReqCode) : null);
+    if (!resolved) return [];
+    const reqCode = idToCode.get(resolved) || tc.relatedReqCode;
+    return [
+      {
+        ...tc,
+        relatedReqId: resolved,
+        ...(reqCode ? { relatedReqCode: reqCode } : {}),
+      },
+    ];
+  });
+
+  return {
+    ...brief,
+    prioritisedQuestions: brief.prioritisedQuestions.map((q) => {
+      const pruned = pruneIds(q.relatedRequirementIds);
+      return pruned !== undefined ? { ...q, relatedRequirementIds: pruned } : q;
+    }),
+    functionalDeliverables: brief.functionalDeliverables.map((del) => {
+      const pruned = pruneIds(del.relatedRequirementIds);
+      return pruned !== undefined ? { ...del, relatedRequirementIds: pruned } : del;
+    }),
+    scopeRisks: brief.scopeRisks.map((risk) => {
+      const pruned = pruneIds(risk.relatedRequirementIds);
+      return pruned !== undefined ? { ...risk, relatedRequirementIds: pruned } : risk;
+    }),
+    conflicts: (brief.conflicts || []).map((c) => ({
+      ...c,
+      relatedRequirementIds: pruneIds(c.relatedRequirementIds) || [],
+    })),
+    assumptions: (brief.assumptions || []).map((assumption) => ({
+      ...assumption,
+      relatedRequirementIds: pruneIds(assumption.relatedRequirementIds) || [],
+    })),
+    dependencies: sanitizedDependencies,
+    testCases: sanitizedTestCases,
   };
 }
 
@@ -1183,14 +1708,18 @@ export function hydrateLegacyBriefMetadata(
 
   const confirmed = brief.confirmedRequirements.map((req) => {
     const code = req.reqCode || nextCode();
+    const trimmedQuote = req.evidenceQuote?.trim() || '';
     let evidenceStatus = req.evidenceStatus;
     let evidenceVerified = req.evidenceVerified;
 
-    if (isLegacySyntheticScopeChangeQuote(req.evidenceQuote)) {
+    if (isLegacySyntheticScopeChangeQuote(trimmedQuote)) {
       evidenceStatus = 'scope_change_derived';
       evidenceVerified = false;
+    } else if (!trimmedQuote) {
+      evidenceStatus = 'unverified_needs_review';
+      evidenceVerified = false;
     } else if (!evidenceStatus && rawInput) {
-      const m = verifyQuoteMatch(req.evidenceQuote, rawInput);
+      const m = verifyQuoteMatch(trimmedQuote, rawInput);
       evidenceStatus = toEvidenceStatus(m);
       evidenceVerified = m !== 'none';
     } else if (!evidenceStatus) {
@@ -1204,15 +1733,30 @@ export function hydrateLegacyBriefMetadata(
       evidenceVerified = false;
     }
 
-    const resolvedSourceDoc =
-      req.sourceDocument ||
-      (evidenceStatus !== 'scope_change_derived'
-        ? findSourceDocumentForQuote(req.evidenceQuote, rawInput)
-        : undefined);
+    const resolvedSourceDoc = !trimmedQuote
+      ? undefined
+      : req.sourceDocument ||
+        (evidenceStatus !== 'scope_change_derived'
+          ? findSourceDocumentForQuote(trimmedQuote, rawInput)
+          : undefined);
+
+    const {
+      nfrCategory: _ignoredNfr,
+      sourceDocument: _ignoredDoc,
+      ...reqRest
+    } = req;
+    const requirementType = inferRequirementType(req);
+    const nfrCategory =
+      requirementType === 'Non-Functional' ? inferNfrCategory(req) : undefined;
+    const acceptanceCriteria = normalizeOptionalCriteriaList(req.acceptanceCriteria);
 
     return {
-      ...req,
+      ...reqRest,
+      evidenceQuote: trimmedQuote,
       reqCode: code,
+      requirementType,
+      ...(nfrCategory ? { nfrCategory } : {}),
+      ...(acceptanceCriteria ? { acceptanceCriteria } : {}),
       evidenceVerified:
         evidenceStatus === 'scope_change_derived'
           ? false
@@ -1232,10 +1776,14 @@ export function hydrateLegacyBriefMetadata(
 
   const ambiguous = brief.ambiguousRequirements.map((amb) => {
     const code = amb.reqCode || nextCode();
+    const trimmedQuote = amb.evidenceQuote?.trim() || '';
     let evidenceStatus = amb.evidenceStatus;
     let evidenceVerified = amb.evidenceVerified;
-    if (!evidenceStatus && rawInput) {
-      const m = verifyQuoteMatch(amb.evidenceQuote, rawInput);
+    if (!trimmedQuote) {
+      evidenceStatus = 'unverified_needs_review';
+      evidenceVerified = false;
+    } else if (!evidenceStatus && rawInput) {
+      const m = verifyQuoteMatch(trimmedQuote, rawInput);
       evidenceStatus = toEvidenceStatus(m);
       evidenceVerified = m !== 'none';
     } else if (!evidenceStatus) {
@@ -1247,12 +1795,31 @@ export function hydrateLegacyBriefMetadata(
             : 'paraphrase_matched';
     }
 
-    const resolvedSourceDoc =
-      amb.sourceDocument || findSourceDocumentForQuote(amb.evidenceQuote, rawInput);
+    const resolvedSourceDoc = !trimmedQuote
+      ? undefined
+      : amb.sourceDocument || findSourceDocumentForQuote(trimmedQuote, rawInput);
+
+    const {
+      nfrCategory: _ignoredNfr,
+      sourceDocument: _ignoredDoc,
+      ...ambRest
+    } = amb;
+    const requirementType = inferRequirementType(amb);
+    const nfrCategory =
+      requirementType === 'Non-Functional' ? inferNfrCategory(amb) : undefined;
+    const acceptanceCriteria = normalizeOptionalCriteriaList(amb.acceptanceCriteria);
+    const suggestedAcceptanceCriteria = normalizeOptionalCriteriaList(
+      amb.suggestedAcceptanceCriteria
+    );
 
     return {
-      ...amb,
+      ...ambRest,
+      evidenceQuote: trimmedQuote,
       reqCode: code,
+      requirementType,
+      ...(nfrCategory ? { nfrCategory } : {}),
+      ...(acceptanceCriteria ? { acceptanceCriteria } : {}),
+      ...(suggestedAcceptanceCriteria ? { suggestedAcceptanceCriteria } : {}),
       evidenceVerified: evidenceVerified ?? evidenceStatus !== 'unverified_needs_review',
       evidenceStatus,
       ...(resolvedSourceDoc ? { sourceDocument: resolvedSourceDoc } : {}),
@@ -1265,26 +1832,49 @@ export function hydrateLegacyBriefMetadata(
   });
 
   const missing = brief.missingRequirements.map((miss) => {
-    const resolvedSourceDoc =
-      miss.sourceDocument ||
-      (miss.evidenceQuote
-        ? findSourceDocumentForQuote(miss.evidenceQuote, rawInput)
-        : undefined);
+    const normalizedQuote = miss.evidenceQuote?.trim() || undefined;
+    const resolvedSourceDoc = normalizedQuote
+      ? miss.sourceDocument || findSourceDocumentForQuote(normalizedQuote, rawInput)
+      : undefined;
+    const requirementType = inferRequirementType(miss);
+    const nfrCategory =
+      requirementType === 'Non-Functional' ? inferNfrCategory(miss) : undefined;
+    const acceptanceCriteria = miss.demotedFromConfirmed
+      ? normalizeOptionalCriteriaList(miss.acceptanceCriteria)
+      : undefined;
+    const {
+      acceptanceCriteria: _ignoredCriteria,
+      nfrCategory: _ignoredNfr,
+      evidenceQuote: _ignoredQuote,
+      evidenceVerified: _ignoredVerified,
+      evidenceStatus: _ignoredStatus,
+      sourceDocument: _ignoredDoc,
+      ...missBase
+    } = miss;
+    const resolvedStatus = normalizedQuote
+      ? miss.evidenceStatus ||
+        (miss.evidenceVerified === false
+          ? ('unverified_needs_review' as const)
+          : rawInput
+            ? toEvidenceStatus(verifyQuoteMatch(normalizedQuote, rawInput))
+            : ('unverified_needs_review' as const))
+      : undefined;
+    const resolvedVerified = normalizedQuote
+      ? miss.evidenceVerified ??
+        (resolvedStatus !== undefined && resolvedStatus !== 'unverified_needs_review')
+      : undefined;
+
     return {
-      ...miss,
+      ...missBase,
       reqCode: miss.reqCode || nextCode(),
+      requirementType,
+      ...(nfrCategory ? { nfrCategory } : {}),
+      ...(acceptanceCriteria ? { acceptanceCriteria } : {}),
       classification: miss.classification || ('Missing' as const),
       interpretationConfidence: miss.interpretationConfidence || ('Medium' as const),
-      ...(miss.evidenceQuote && !miss.evidenceStatus
-        ? {
-            evidenceStatus:
-              miss.evidenceVerified === false
-                ? ('unverified_needs_review' as const)
-                : rawInput
-                  ? toEvidenceStatus(verifyQuoteMatch(miss.evidenceQuote, rawInput))
-                  : ('unverified_needs_review' as const),
-          }
-        : {}),
+      ...(normalizedQuote ? { evidenceQuote: normalizedQuote } : {}),
+      ...(resolvedVerified !== undefined ? { evidenceVerified: resolvedVerified } : {}),
+      ...(resolvedStatus ? { evidenceStatus: resolvedStatus } : {}),
       ...(resolvedSourceDoc ? { sourceDocument: resolvedSourceDoc } : {}),
     };
   });
@@ -1308,6 +1898,54 @@ export function hydrateLegacyBriefMetadata(
       ...(resolvedSourceDoc ? { sourceDocument: resolvedSourceDoc } : {}),
     };
   });
+
+  const seenAssumptionIds = new Set<string>();
+  const assumptions: BriefAssumption[] = (brief.assumptions || [])
+    .filter((a) => Boolean(a?.statement?.trim() && a?.basis?.trim() && a?.riskIfWrong?.trim()))
+    .slice(0, 60)
+    .map((assumption, idx) => {
+      let nextId = assumption.id?.trim() || `asm-${idx + 1}`;
+      while (seenAssumptionIds.has(nextId)) {
+        nextId = `asm-${idx + 1}-${seenAssumptionIds.size + 1}`;
+      }
+      seenAssumptionIds.add(nextId);
+      return {
+        id: nextId,
+        statement: assumption.statement.trim(),
+        basis: assumption.basis.trim(),
+        riskIfWrong: assumption.riskIfWrong.trim(),
+        relatedRequirementIds: Array.from(
+          new Set((assumption.relatedRequirementIds || []).filter(Boolean))
+        ),
+        status: assumption.status || 'pending',
+      };
+    });
+
+  const seenConstraintIds = new Set<string>();
+  const constraints: BriefConstraint[] = (brief.constraints || [])
+    .filter((c) => Boolean(c?.statement?.trim() && c?.impact?.trim()))
+    .slice(0, 60)
+    .map((constraint, idx) => {
+      let nextId = constraint.id?.trim() || `con-${idx + 1}`;
+      while (seenConstraintIds.has(nextId)) {
+        nextId = `con-${idx + 1}-${seenConstraintIds.size + 1}`;
+      }
+      seenConstraintIds.add(nextId);
+      const evidenceQuote = constraint.evidenceQuote?.trim() || undefined;
+      const sourceDocument =
+        constraint.sourceDocument ||
+        (evidenceQuote
+          ? findSourceDocumentForQuote(evidenceQuote, rawInput)
+          : undefined);
+      return {
+        id: nextId,
+        category: constraint.category?.trim() || 'Technical',
+        statement: constraint.statement.trim(),
+        impact: constraint.impact.trim(),
+        ...(evidenceQuote ? { evidenceQuote } : {}),
+        ...(sourceDocument ? { sourceDocument } : {}),
+      };
+    });
 
   const recoveredDocs = reconstructDocumentsFromRawInput(
     rawInput,
@@ -1334,9 +1972,432 @@ export function hydrateLegacyBriefMetadata(
       brief.suggestions && brief.suggestions.length > 0
         ? brief.suggestions
         : buildDefaultSuggestions(brief),
+    assumptions,
+    constraints,
   };
 
-  return migrateRequirementReferences(hydratedBase, legacyMigrations);
+  return sanitizeBriefRelationships(
+    migrateRequirementReferences(hydratedBase, legacyMigrations)
+  );
+}
+
+function countDistinctSentencesForAlignment(text: string): number {
+  const cleaned = text.trim();
+  if (!cleaned) return 0;
+  const parts = cleaned
+    .split(/(?:\n+|(?<!\d)[.!?;]+(?!\d)\s*)/)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12 && tokenizeSemantics(s).length >= 3);
+  return parts.length;
+}
+
+function countClauseSplitsForAlignment(text: string): number {
+  const cleaned = text.trim();
+  if (!cleaned) return 0;
+  const subclauses = cleaned
+    .split(/,\s+(?:and|but|while|whereas)\s+/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 12 && tokenizeSemantics(s).length >= 3);
+  return subclauses.length;
+}
+
+interface QuoteAlignmentProfile {
+  quote: string;
+  norm: string;
+  normNoTrailing: string;
+  contentCount: number;
+  sentences: number;
+  clauses: number;
+  span: SourceHighlightSpan | null;
+}
+
+function buildQuoteAlignmentProfile(
+  quote: string,
+  rawInput: string
+): QuoteAlignmentProfile | null {
+  const trimmed = quote.trim();
+  if (!trimmed) return null;
+  const norm = normalizeForMatch(trimmed);
+  const normNoTrailing = norm.replace(/[.!?]+$/, '').trim();
+  if (normNoTrailing.length < 12) return null;
+  const contentCount = extractGuardTokens(tokenizeSemantics(trimmed)).content.size;
+  if (contentCount < 2) return null;
+
+  return {
+    quote: trimmed,
+    norm,
+    normNoTrailing,
+    contentCount,
+    sentences: countDistinctSentencesForAlignment(trimmed),
+    clauses: countClauseSplitsForAlignment(trimmed),
+    span: rawInput ? findHighlightSpanInSource(rawInput, trimmed) : null,
+  };
+}
+
+function hasWordBoundaryContainment(haystack: string, needle: string): boolean {
+  let idx = haystack.indexOf(needle);
+  while (idx >= 0) {
+    const beforeChar = idx > 0 ? haystack[idx - 1] : '';
+    const afterIdx = idx + needle.length;
+    const afterChar = afterIdx < haystack.length ? haystack[afterIdx] : '';
+    const validBefore = !beforeChar || !/[a-z0-9]/i.test(beforeChar);
+    const validAfter = !afterChar || !/[a-z0-9]/i.test(afterChar);
+    if (validBefore && validAfter) return true;
+    idx = haystack.indexOf(needle, idx + 1);
+  }
+  return false;
+}
+
+function areQuotesStrictlyAligned(
+  a: QuoteAlignmentProfile,
+  b: QuoteAlignmentProfile
+): boolean {
+  // 1. Exact normalized quote equality
+  if (a.normNoTrailing === b.normNoTrailing) {
+    return true;
+  }
+
+  // 2. Strict bidirectional paraphrase equivalence (enforces >= 85% coverage & polarity/quantifier guards)
+  if (
+    isStrictParaphraseMatch(a.quote, b.quote) ||
+    isStrictParaphraseMatch(b.quote, a.quote)
+  ) {
+    return true;
+  }
+
+  const maxSentences = Math.max(a.sentences, b.sentences);
+  const maxClauses = Math.max(a.clauses, b.clauses);
+
+  const minContentCount = Math.min(a.contentCount, b.contentCount);
+
+  // 3. Tight source-span overlap in rawInput
+  if (a.span && b.span) {
+    const overlap = Math.max(
+      0,
+      Math.min(a.span.end, b.span.end) - Math.max(a.span.start, b.span.start)
+    );
+    if (overlap > 0) {
+      const lenA = a.span.end - a.span.start;
+      const lenB = b.span.end - b.span.start;
+      const maxLen = Math.max(lenA, lenB);
+      const union = lenA + lenB - overlap;
+      const overlapIoU = union > 0 ? overlap / union : 0;
+      const overlapMin = overlap / Math.min(lenA, lenB);
+      const lenRatio = Math.min(lenA, lenB) / maxLen;
+
+      if (maxSentences >= 2) {
+        if (lenRatio >= 0.75 && overlapIoU >= 0.7) {
+          return true;
+        }
+        return false;
+      }
+      if (maxClauses >= 2) {
+        return overlapIoU >= 0.65;
+      }
+      return (
+        overlapIoU >= 0.5 ||
+        (overlapMin >= 0.85 &&
+          overlapIoU >= 0.25 &&
+          maxLen <= 200 &&
+          minContentCount >= 3)
+      );
+    }
+  }
+
+  // 4. Single-sentence / single-clause containment fallback when grounded quotes match closely
+  const maxNormLen = Math.max(a.normNoTrailing.length, b.normNoTrailing.length);
+  const normRatio =
+    Math.min(a.normNoTrailing.length, b.normNoTrailing.length) / maxNormLen;
+  if (
+    maxSentences <= 1 &&
+    maxClauses <= 1 &&
+    maxNormLen <= 200 &&
+    normRatio >= 0.25 &&
+    minContentCount >= 3
+  ) {
+    if (a.normNoTrailing.length >= b.normNoTrailing.length) {
+      return hasWordBoundaryContainment(a.normNoTrailing, b.normNoTrailing);
+    }
+    return hasWordBoundaryContainment(b.normNoTrailing, a.normNoTrailing);
+  }
+
+  return false;
+}
+
+function buildGroundedRequirementIndex(
+  brief: AnalysisBrief,
+  rawInput: string
+): Array<{ id: string; profile: QuoteAlignmentProfile }> {
+  const indexedRequirements: Array<{
+    id: string;
+    profile: QuoteAlignmentProfile;
+  }> = [];
+
+  for (const req of brief.confirmedRequirements) {
+    const isGrounded =
+      req.evidenceStatus === 'verified_verbatim' ||
+      req.evidenceStatus === 'paraphrase_matched';
+    if (!isGrounded) continue;
+    const profile = buildQuoteAlignmentProfile(req.evidenceQuote, rawInput);
+    if (profile) {
+      indexedRequirements.push({ id: req.id, profile });
+    }
+  }
+
+  for (const amb of brief.ambiguousRequirements) {
+    const isGrounded =
+      amb.evidenceStatus === 'verified_verbatim' ||
+      amb.evidenceStatus === 'paraphrase_matched';
+    if (!isGrounded) continue;
+    const profile = buildQuoteAlignmentProfile(amb.evidenceQuote, rawInput);
+    if (profile) {
+      indexedRequirements.push({ id: amb.id, profile });
+    }
+  }
+
+  for (const miss of brief.missingRequirements) {
+    const quote = miss.evidenceQuote?.trim();
+    if (!quote) continue;
+    const isGrounded =
+      miss.evidenceStatus === 'verified_verbatim' ||
+      miss.evidenceStatus === 'paraphrase_matched' ||
+      (miss.evidenceStatus !== 'unverified_needs_review' &&
+        miss.evidenceStatus !== 'scope_change_derived' &&
+        Boolean(rawInput && verifyQuoteMatch(quote, rawInput) !== 'none'));
+    if (!isGrounded) continue;
+    const profile = buildQuoteAlignmentProfile(quote, rawInput);
+    if (profile) {
+      indexedRequirements.push({ id: miss.id, profile });
+    }
+  }
+
+  return indexedRequirements;
+}
+
+function findMatchingRequirementIdsFromIndex(
+  quote: string,
+  rawInput: string,
+  indexedRequirements: Array<{ id: string; profile: QuoteAlignmentProfile }>
+): string[] {
+  if (indexedRequirements.length === 0) return [];
+  const targetProfile = buildQuoteAlignmentProfile(quote, rawInput);
+  if (!targetProfile) return [];
+  const matchedIds: string[] = [];
+  for (const entry of indexedRequirements) {
+    if (areQuotesStrictlyAligned(targetProfile, entry.profile)) {
+      matchedIds.push(entry.id);
+    }
+  }
+  return matchedIds;
+}
+
+/**
+ * Computes related requirement IDs for a constraint strictly via verified quote
+ * alignment without altering the persisted BriefConstraint schema shape.
+ */
+export function findRelatedRequirementIdsForConstraint(
+  brief: AnalysisBrief,
+  constraint: BriefConstraint | Pick<BriefConstraint, 'id' | 'evidenceQuote'>,
+  rawInput: string
+): string[] {
+  const quote = constraint.evidenceQuote?.trim() || '';
+  if (!quote || !rawInput) return [];
+  if (verifyQuoteMatch(quote, rawInput) === 'none') return [];
+  const indexedRequirements = buildGroundedRequirementIndex(brief, rawInput);
+  return findMatchingRequirementIdsFromIndex(quote, rawInput, indexedRequirements);
+}
+
+/**
+ * Applies a risk edit (especially an edited evidenceQuote) and runs conservative
+ * deterministic relationship recovery while preserving valid existing manual links.
+ */
+export function reconcileRiskAfterEvidenceEdit(
+  brief: AnalysisBrief,
+  riskId: string,
+  patch: Partial<ScopeRiskItem>,
+  rawInput: string
+): AnalysisBrief {
+  const existing = brief.scopeRisks.find((r) => r.id === riskId);
+  if (!existing) return brief;
+  const evaluatedPatch =
+    'evidenceQuote' in patch && !('evidenceStatus' in patch)
+      ? {
+          ...patch,
+          ...evaluateEditedEvidence(patch.evidenceQuote || '', rawInput, {
+            kind: 'risk',
+            previousSourceDocument: existing.sourceDocument,
+          }),
+        }
+      : patch;
+  const updatedRisk: ScopeRiskItem = {
+    ...existing,
+    ...evaluatedPatch,
+  };
+  if (evaluatedPatch.sourceDocument === undefined && 'sourceDocument' in evaluatedPatch) {
+    delete updatedRisk.sourceDocument;
+  }
+  const baseUpdated: AnalysisBrief = {
+    ...brief,
+    scopeRisks: brief.scopeRisks.map((r) => (r.id === riskId ? updatedRisk : r)),
+  };
+  const sanitized = sanitizeBriefRelationships(baseUpdated);
+  const targetRisk = sanitized.scopeRisks.find((r) => r.id === riskId);
+  if (!targetRisk) return sanitized;
+
+  const isRiskGrounded =
+    targetRisk.evidenceStatus === 'verified_verbatim' ||
+    targetRisk.evidenceStatus === 'paraphrase_matched';
+  if (!isRiskGrounded || !targetRisk.evidenceQuote?.trim()) {
+    return sanitized;
+  }
+
+  const indexedRequirements = buildGroundedRequirementIndex(sanitized, rawInput);
+  const recovered = findMatchingRequirementIdsFromIndex(
+    targetRisk.evidenceQuote,
+    rawInput,
+    indexedRequirements
+  );
+  if (recovered.length === 0) {
+    return sanitized;
+  }
+
+  const merged = Array.from(
+    new Set([...(targetRisk.relatedRequirementIds || []), ...recovered])
+  );
+  return {
+    ...sanitized,
+    scopeRisks: sanitized.scopeRisks.map((r) =>
+      r.id === riskId ? { ...r, relatedRequirementIds: merged } : r
+    ),
+  };
+}
+
+export function recoverRiskAndConflictRequirementLinks(
+  brief: AnalysisBrief,
+  rawInput: string
+): AnalysisBrief {
+  const indexedRequirements = buildGroundedRequirementIndex(brief, rawInput);
+
+  if (indexedRequirements.length === 0) {
+    return brief;
+  }
+
+  const findMatchingRequirementIds = (quote: string): string[] =>
+    findMatchingRequirementIdsFromIndex(quote, rawInput, indexedRequirements);
+
+  const nextScopeRisks = brief.scopeRisks.map((risk) => {
+    const isRiskGrounded =
+      risk.evidenceStatus === 'verified_verbatim' ||
+      risk.evidenceStatus === 'paraphrase_matched';
+    const recovered = isRiskGrounded
+      ? findMatchingRequirementIds(risk.evidenceQuote)
+      : [];
+    if (recovered.length === 0) return risk;
+    const merged = Array.from(
+      new Set([...(risk.relatedRequirementIds || []), ...recovered])
+    );
+    return {
+      ...risk,
+      relatedRequirementIds: merged,
+    };
+  });
+
+  const nextConflicts = (brief.conflicts || []).map((conflict) => {
+    const recoveredFromA = conflict.quoteAVerified
+      ? findMatchingRequirementIds(conflict.quoteA)
+      : [];
+    const recoveredFromB = conflict.quoteBVerified
+      ? findMatchingRequirementIds(conflict.quoteB)
+      : [];
+    const recovered = [...recoveredFromA, ...recoveredFromB];
+    if (recovered.length === 0) return conflict;
+    const merged = Array.from(
+      new Set([...(conflict.relatedRequirementIds || []), ...recovered])
+    );
+    return {
+      ...conflict,
+      relatedRequirementIds: merged,
+    };
+  });
+
+  return {
+    ...brief,
+    scopeRisks: nextScopeRisks,
+    conflicts: nextConflicts,
+  };
+}
+
+const EXPLICIT_INDECISION_QUOTE_PATTERN =
+  /\b(haven'?t decided|have not decided|not decided|undecided|still deciding|to be decided)\b/i;
+
+const UNDECIDED_OUT_OF_SCOPE_PATTERN =
+  /\b(undecided|unconfirmed|requires clarification|pending decision|to be decided|not yet decided|haven'?t decided|not decided|tbd)\b/i;
+
+function calibrateReadinessForGaps(
+  brief: AnalysisBrief,
+  groundedAmbiguousCount: number,
+  groundedMissing: AnalysisBrief['missingRequirements'],
+  demotedCount: number
+): Pick<
+  AnalysisBrief,
+  'readinessIndex' | 'readinessVerdict' | 'readinessBreakdown'
+> {
+  const openMissing = groundedMissing.filter((m) => m.status === 'pending');
+  const highImpactMissing = openMissing.filter((m) => m.impact === 'High');
+
+  if (
+    demotedCount === 0 &&
+    highImpactMissing.length < 2 &&
+    openMissing.length < 3
+  ) {
+    return {
+      readinessIndex: brief.readinessIndex,
+      readinessVerdict: brief.readinessVerdict,
+      readinessBreakdown: brief.readinessBreakdown,
+    };
+  }
+
+  let ceiling = 100;
+  if (highImpactMissing.length >= 3 || openMissing.length >= 4) {
+    ceiling = 68;
+  } else if (highImpactMissing.length >= 2 || openMissing.length >= 3) {
+    ceiling = 74;
+  } else if (demotedCount > 0) {
+    ceiling = 78;
+  }
+
+  const nextScore = Math.max(
+    20,
+    Math.min(ceiling, Math.round(brief.readinessIndex - demotedCount * 6))
+  );
+  const nextCompleteness = Math.max(
+    20,
+    Math.min(
+      ceiling,
+      Math.round(brief.readinessBreakdown.completeness - demotedCount * 8)
+    )
+  );
+  const nextClarity =
+    groundedAmbiguousCount >= 2
+      ? Math.min(78, brief.readinessBreakdown.clarity)
+      : brief.readinessBreakdown.clarity;
+
+  let nextVerdict = brief.readinessVerdict;
+  if (nextScore < 80 && /ready for scoping/i.test(nextVerdict)) {
+    if (nextScore >= 65) nextVerdict = 'Conditionally Ready';
+    else if (nextScore >= 45) nextVerdict = 'Needs Clarification';
+    else nextVerdict = 'Discovery Required';
+  }
+
+  return {
+    readinessIndex: nextScore,
+    readinessVerdict: nextVerdict,
+    readinessBreakdown: {
+      ...brief.readinessBreakdown,
+      clarity: nextClarity,
+      completeness: nextCompleteness,
+    },
+  };
 }
 
 /**
@@ -1366,6 +2427,45 @@ export function groundBriefEvidence(
         evidenceStatus: 'scope_change_derived',
         classification: req.classification || 'Explicit',
         interpretationConfidence: req.interpretationConfidence || 'Medium',
+      });
+      continue;
+    }
+
+    if (
+      req.evidenceQuote &&
+      EXPLICIT_INDECISION_QUOTE_PATTERN.test(req.evidenceQuote)
+    ) {
+      const canKeepId =
+        !usedMissingIds.has(req.id) && !usedAmbiguousIds.has(req.id);
+      const demotedId = canKeepId ? req.id : `miss-unverified-${req.id}`;
+      usedMissingIds.add(demotedId);
+      if (demotedId !== req.id) {
+        idMigrations.set(req.id, demotedId);
+      }
+      const match = verifyQuoteMatch(req.evidenceQuote, rawInput);
+      const sourceDocument =
+        req.sourceDocument || findSourceDocumentForQuote(req.evidenceQuote, rawInput);
+
+      promotedToMissing.push({
+        id: demotedId,
+        ...(req.reqCode ? { reqCode: req.reqCode } : {}),
+        title: req.title,
+        description: req.description,
+        rationale:
+          'Client source indicates this decision is still undecided; preserved as a missing/unconfirmed specification requiring clarification.',
+        impact: req.priority === 'Must-Have' ? 'High' : 'Medium',
+        category: req.category,
+        ...(req.requirementType ? { requirementType: req.requirementType } : {}),
+        ...(req.nfrCategory ? { nfrCategory: req.nfrCategory } : {}),
+        classification: 'Missing',
+        interpretationConfidence: 'Medium',
+        evidenceQuote: req.evidenceQuote,
+        evidenceVerified: match !== 'none',
+        evidenceStatus: toEvidenceStatus(match),
+        ...(sourceDocument ? { sourceDocument } : {}),
+        demotedFromConfirmed: false,
+        originalPriority: req.priority,
+        status: 'pending',
       });
       continue;
     }
@@ -1434,6 +2534,11 @@ export function groundBriefEvidence(
           'Source quote could not be matched verbatim in the submitted client text; flagged as missing/unverified for human review.',
         impact: req.priority === 'Must-Have' ? 'High' : 'Medium',
         category: req.category,
+        ...(req.requirementType ? { requirementType: req.requirementType } : {}),
+        ...(req.nfrCategory ? { nfrCategory: req.nfrCategory } : {}),
+        ...(req.acceptanceCriteria
+          ? { acceptanceCriteria: req.acceptanceCriteria }
+          : {}),
         classification: 'Missing',
         interpretationConfidence: 'Low',
         evidenceQuote: req.evidenceQuote,
@@ -1489,11 +2594,17 @@ export function groundBriefEvidence(
   });
 
   const groundedMissing = [...brief.missingRequirements, ...promotedToMissing].map(
-    (miss) => ({
-      ...miss,
-      classification: 'Missing' as const,
-      interpretationConfidence: miss.interpretationConfidence || ('Medium' as const),
-    })
+    (miss) => {
+      const { acceptanceCriteria: _stripMissingCriteria, ...rest } = miss;
+      return {
+        ...rest,
+        ...(miss.demotedFromConfirmed && miss.acceptanceCriteria
+          ? { acceptanceCriteria: miss.acceptanceCriteria }
+          : {}),
+        classification: 'Missing' as const,
+        interpretationConfidence: miss.interpretationConfidence || ('Medium' as const),
+      };
+    }
   );
 
   const groundedRisks = brief.scopeRisks.map((risk) => {
@@ -1546,9 +2657,61 @@ export function groundBriefEvidence(
     rawInput
   );
 
+  // Ground AI-extracted constraints strictly against rawInput so ungrounded claims are rejected
+  const groundedConstraints: BriefConstraint[] = (brief.constraints || [])
+    .slice(0, 10)
+    .flatMap((constraint) => {
+      const quote = constraint.evidenceQuote?.trim() || '';
+      if (!quote) return [];
+      const directMatch = verifyQuoteMatch(quote, rawInput);
+      if (directMatch !== 'none') {
+        const sourceDocument =
+          constraint.sourceDocument || findSourceDocumentForQuote(quote, rawInput);
+        return [
+          {
+            ...constraint,
+            evidenceQuote: quote,
+            ...(sourceDocument ? { sourceDocument } : {}),
+          },
+        ];
+      }
+      const rescued = findBestMatchingExcerpt(
+        [constraint.statement, quote],
+        rawInput,
+        quote
+      );
+      if (!rescued) return [];
+      const sourceDocument =
+        constraint.sourceDocument || findSourceDocumentForQuote(rescued, rawInput);
+      return [
+        {
+          ...constraint,
+          evidenceQuote: rescued,
+          ...(sourceDocument ? { sourceDocument } : {}),
+        },
+      ];
+    });
+
+  const groundedAssumptions: BriefAssumption[] = (brief.assumptions || []).slice(
+    0,
+    10
+  );
+
+  const filteredOutOfScope = (brief.outOfScope || []).filter(
+    (item) => !UNDECIDED_OUT_OF_SCOPE_PATTERN.test(item)
+  );
+  const calibratedReadiness = calibrateReadinessForGaps(
+    brief,
+    groundedAmbiguous.filter((a) => a.status === 'pending').length,
+    groundedMissing,
+    promotedToMissing.length
+  );
+
   const migrated = migrateRequirementReferences(
     {
       ...brief,
+      ...calibratedReadiness,
+      outOfScope: filteredOutOfScope,
       projectObjectives:
         brief.projectObjectives.length > 0
           ? brief.projectObjectives
@@ -1567,9 +2730,13 @@ export function groundBriefEvidence(
       testCases: brief.testCases || [],
       documents: brief.documents || [],
       suggestions: brief.suggestions || [],
+      assumptions: groundedAssumptions,
+      constraints: groundedConstraints,
     },
     idMigrations
   );
 
-  return hydrateLegacyBriefMetadata(migrated, rawInput);
+  const enriched = recoverRiskAndConflictRequirementLinks(migrated, rawInput);
+
+  return hydrateLegacyBriefMetadata(enriched, rawInput);
 }

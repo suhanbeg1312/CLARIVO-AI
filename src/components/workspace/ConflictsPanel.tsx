@@ -9,6 +9,8 @@ import {
   ShieldAlert,
   X,
 } from 'lucide-react';
+import { resolveRequirementLabel } from '../../lib/evidence.ts';
+import { getFirebaseAuthHeaders } from '../../lib/firebase.ts';
 import type {
   AnalysisBrief,
   BriefConflict,
@@ -65,24 +67,14 @@ export function ConflictsPanel({
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolutionDraft, setResolutionDraft] = useState('');
 
-  const reqLookup = new Map<string, string>();
-  brief.confirmedRequirements.forEach((r) =>
-    reqLookup.set(r.id, `${r.reqCode || r.id}: ${r.title}`)
-  );
-  brief.ambiguousRequirements.forEach((r) =>
-    reqLookup.set(r.id, `${r.reqCode || r.id}: ${r.title}`)
-  );
-  brief.missingRequirements.forEach((r) =>
-    reqLookup.set(r.id, `${r.reqCode || r.id}: ${r.title}`)
-  );
-
   const handleRunConflictScan = async () => {
     setIsScanning(true);
     setScanError(null);
     try {
+      const authHeaders = await getFirebaseAuthHeaders();
       const response = await fetch('/api/conflicts/detect', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ rawInput, brief }),
       });
       const body = await response.json().catch(() => null);
@@ -261,7 +253,7 @@ export function ConflictsPanel({
                           key={rid}
                           className="rounded border border-white/10 bg-[#141720] px-2 py-0.5 font-mono text-[11px] text-[#FF7135]"
                         >
-                          {reqLookup.get(rid) || rid}
+                          {resolveRequirementLabel(brief, rid, { separator: ': ' })}
                         </span>
                       ))}
                     </div>

@@ -22,9 +22,18 @@ import {
   evaluateEditedEvidence,
   findHighlightSpanInSource,
   getNextReqCode,
+  inferNfrCategory,
+  inferRequirementType,
+  normalizeOptionalCriteriaList,
+  reconcileRiskAfterEvidenceEdit,
+  sanitizeBriefRelationships,
   type SourceHighlightSpan,
 } from '../lib/evidence.ts';
 import { exportBriefToPdf, formatBriefAsMarkdown } from '../lib/exportBrief.ts';
+import {
+  getFirebaseAuthHeaders,
+  isFirestoreAssumptionsConstraintsEnabled,
+} from '../lib/firebase.ts';
 import { computeLiveReadiness } from '../lib/readiness.ts';
 import type {
   AmbiguousRequirement,
@@ -38,8 +47,10 @@ import type {
   FunctionalDeliverable,
   ImpactLevel,
   MissingRequirement,
+  NfrCategory,
   PriorityLevel,
   QuestionPriority,
+  RequirementType,
   ReviewStatus,
   ScopeChangeProposal,
   ScopeRiskItem,
@@ -47,6 +58,7 @@ import type {
 import { ReadinessGauge } from './ReadinessGauge.tsx';
 import { ScopeRiskRadar } from './ScopeRiskRadar.tsx';
 import { SpatialCard } from './SpatialCard.tsx';
+import { AssumptionsConstraintsPanel } from './workspace/AssumptionsConstraintsPanel.tsx';
 import { ChangeImpactPanel } from './workspace/ChangeImpactPanel.tsx';
 import { ClientPortalModal } from './workspace/ClientPortalModal.tsx';
 import { ConflictsPanel } from './workspace/ConflictsPanel.tsx';
@@ -69,6 +81,7 @@ interface BriefWorkspaceProps {
 export type WorkspaceTab =
   | 'overview'
   | 'requirements'
+  | 'assumptions'
   | 'conflicts'
   | 'questions'
   | 'traceability'
@@ -77,6 +90,30 @@ export type WorkspaceTab =
   | 'test-cases'
   | 'deliverables';
 type StatusFilter = 'all' | 'pending' | 'approved' | 'rejected';
+
+const REQUIREMENT_TYPES: RequirementType[] = ['Functional', 'Non-Functional', 'Constraint'];
+const NFR_CATEGORIES: NfrCategory[] = [
+  'Security',
+  'Performance',
+  'Scalability',
+  'Availability',
+  'Compliance',
+  'Compatibility',
+  'Accessibility',
+  'Observability',
+  'Data',
+  'General',
+];
+
+function applyCleanPatch<T extends object>(item: T, patch: Partial<T>): T {
+  const next = { ...item, ...patch } as Record<string, unknown>;
+  for (const [key, value] of Object.entries(patch)) {
+    if (value === undefined) {
+      delete next[key];
+    }
+  }
+  return next as T;
+}
 
 function renderHighlightedSource(
   rawInput: string,
@@ -177,6 +214,9 @@ export function BriefWorkspace({
   const [editCategory, setEditCategory] = useState('');
   const [editEvidence, setEditEvidence] = useState('');
   const [editPriority, setEditPriority] = useState<string>('');
+  const [editReqType, setEditReqType] = useState<RequirementType>('Functional');
+  const [editNfrCategory, setEditNfrCategory] = useState<NfrCategory>('General');
+  const [editCriteriaText, setEditCriteriaText] = useState('');
 
   // Quick inline client response editor per question
   const [answeringQuestionId, setAnsweringQuestionId] = useState<string | null>(null);
@@ -188,6 +228,9 @@ export function BriefWorkspace({
   const [newReqDesc, setNewReqDesc] = useState('');
   const [newReqCategory, setNewReqCategory] = useState('Functional');
   const [newReqPriority, setNewReqPriority] = useState<PriorityLevel>('Must-Have');
+  const [newReqType, setNewReqType] = useState<RequirementType>('Functional');
+  const [newReqNfrCategory, setNewReqNfrCategory] = useState<NfrCategory>('General');
+  const [newReqCriteriaText, setNewReqCriteriaText] = useState('');
 
   const [showAddMissing, setShowAddMissing] = useState(false);
   const [newMissTitle, setNewMissTitle] = useState('');
@@ -195,6 +238,8 @@ export function BriefWorkspace({
   const [newMissRationale, setNewMissRationale] = useState('');
   const [newMissCategory, setNewMissCategory] = useState('Technical & Security');
   const [newMissImpact, setNewMissImpact] = useState<ImpactLevel>('High');
+  const [newMissType, setNewMissType] = useState<RequirementType>('Non-Functional');
+  const [newMissNfrCategory, setNewMissNfrCategory] = useState<NfrCategory>('Security');
 
   const [showAddQuestion, setShowAddQuestion] = useState(false);
   const [newQText, setNewQText] = useState('');
@@ -327,7 +372,7 @@ export function BriefWorkspace({
     onUpdateBrief((prev) => ({
       ...prev,
       confirmedRequirements: prev.confirmedRequirements.map((r) =>
-        r.id === id ? { ...r, ...patch } : r
+        r.id === id ? applyCleanPatch(r, patch) : r
       ),
     }));
   };
@@ -336,7 +381,7 @@ export function BriefWorkspace({
     onUpdateBrief((prev) => ({
       ...prev,
       ambiguousRequirements: prev.ambiguousRequirements.map((r) =>
-        r.id === id ? { ...r, ...patch } : r
+        r.id === id ? applyCleanPatch(r, patch) : r
       ),
     }));
   };
@@ -345,7 +390,7 @@ export function BriefWorkspace({
     onUpdateBrief((prev) => ({
       ...prev,
       missingRequirements: prev.missingRequirements.map((r) =>
-        r.id === id ? { ...r, ...patch } : r
+        r.id === id ? applyCleanPatch(r, patch) : r
       ),
     }));
   };
@@ -378,6 +423,9 @@ export function BriefWorkspace({
   const handleAddConfirmedReq = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newReqTitle.trim() || !newReqDesc.trim()) return;
+    const acceptanceCriteria = normalizeOptionalCriteriaList(
+      newReqCriteriaText.split('\n')
+    );
     onUpdateBrief((prev) => {
       const item: ConfirmedRequirement = {
         id: `req-custom-${Date.now()}`,
@@ -385,6 +433,11 @@ export function BriefWorkspace({
         title: newReqTitle.trim(),
         description: newReqDesc.trim(),
         category: newReqCategory.trim() || 'Functional',
+        requirementType: newReqType,
+        ...(newReqType === 'Non-Functional'
+          ? { nfrCategory: newReqNfrCategory }
+          : {}),
+        ...(acceptanceCriteria ? { acceptanceCriteria } : {}),
         priority: newReqPriority,
         evidenceQuote: 'Added manually during brief refinement.',
         evidenceVerified: false,
@@ -400,6 +453,9 @@ export function BriefWorkspace({
     });
     setNewReqTitle('');
     setNewReqDesc('');
+    setNewReqType('Functional');
+    setNewReqNfrCategory('General');
+    setNewReqCriteriaText('');
     setShowAddReq(false);
   };
 
@@ -417,6 +473,10 @@ export function BriefWorkspace({
           'Identified during engineering architecture review.',
         impact: newMissImpact,
         category: newMissCategory.trim() || 'Technical & Security',
+        requirementType: newMissType,
+        ...(newMissType === 'Non-Functional'
+          ? { nfrCategory: newMissNfrCategory }
+          : {}),
         classification: 'Missing',
         interpretationConfidence: 'Medium',
         status: 'approved',
@@ -429,6 +489,8 @@ export function BriefWorkspace({
     setNewMissTitle('');
     setNewMissDesc('');
     setNewMissRationale('');
+    setNewMissType('Non-Functional');
+    setNewMissNfrCategory('Security');
     setShowAddMissing(false);
   };
 
@@ -739,6 +801,18 @@ export function BriefWorkspace({
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('assumptions')}
+            className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
+              activeTab === 'assumptions'
+                ? 'bg-gradient-to-b from-[#FF7135] to-[#FF963D] text-[#080908] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_4px_12px_-3px_rgba(214,184,124,0.4)]'
+                : 'text-[#9A9E96] hover:text-[#F7F5EE]'
+            }`}
+          >
+            Assumptions &amp; Constraints (
+            {(brief.assumptions || []).length + (brief.constraints || []).length})
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('conflicts')}
             className={`rounded-lg px-3.5 py-1.5 text-xs font-medium transition-all active:scale-[0.985] whitespace-nowrap shrink-0 ${
               activeTab === 'conflicts'
@@ -984,7 +1058,9 @@ export function BriefWorkspace({
 
                     <div className="grid grid-cols-1 gap-4 border-t border-white/[0.06] pt-4 sm:grid-cols-2">
                       <div>
-                        <p className="text-xs font-medium text-[#FF7135]">In Scope</p>
+                        <p className="text-xs font-medium text-[#FF7135]">
+                          Confirmed In Scope
+                        </p>
                         <ul className="mt-2 space-y-1.5 text-xs text-[#B6BCC8]">
                           {brief.inScope.map((item, idx) => (
                             <li key={idx} className="leading-relaxed">
@@ -995,7 +1071,7 @@ export function BriefWorkspace({
                       </div>
                       <div>
                         <p className="text-xs font-medium text-[#9A9E96]">
-                          Out of Scope / Phase 2
+                          Explicitly Out of Scope / Proposed Phase 2
                         </p>
                         <ul className="mt-2 space-y-1.5 text-xs text-[#9A9E96]">
                           {brief.outOfScope.length > 0 ? (
@@ -1005,11 +1081,35 @@ export function BriefWorkspace({
                               </li>
                             ))
                           ) : (
-                            <li>No exclusions specified yet.</li>
+                            <li>No explicit exclusions or Phase 2 deferrals stated.</li>
                           )}
                         </ul>
                       </div>
                     </div>
+                    {(brief.ambiguousRequirements.some((a) => a.status === 'pending') ||
+                      brief.missingRequirements.some((m) => m.status === 'pending')) && (
+                      <div className="border-t border-white/[0.06] pt-3">
+                        <p className="text-xs font-medium text-amber-300">
+                          Unconfirmed / Requires Clarification
+                        </p>
+                        <ul className="mt-1.5 space-y-1 text-xs text-[#B6BCC8]">
+                          {[
+                            ...brief.ambiguousRequirements
+                              .filter((a) => a.status === 'pending')
+                              .map((a) => `${a.reqCode ? `${a.reqCode} · ` : ''}${a.title}`),
+                            ...brief.missingRequirements
+                              .filter((m) => m.status === 'pending')
+                              .map((m) => `${m.reqCode ? `${m.reqCode} · ` : ''}${m.title}`),
+                          ]
+                            .slice(0, 6)
+                            .map((label, idx) => (
+                              <li key={idx} className="leading-relaxed">
+                                — {label}
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
               </SpatialCard>
@@ -1058,12 +1158,16 @@ export function BriefWorkspace({
             rawInput={project.rawInput}
             onInspectEvidence={inspectEvidenceQuote}
             onUpdateRisk={(riskId, patch) =>
-              onUpdateBrief((prev) => ({
-                ...prev,
-                scopeRisks: prev.scopeRisks.map((r) =>
-                  r.id === riskId ? { ...r, ...patch } : r
-                ),
-              }))
+              onUpdateBrief((prev) =>
+                'evidenceQuote' in patch
+                  ? reconcileRiskAfterEvidenceEdit(prev, riskId, patch, project.rawInput)
+                  : {
+                      ...prev,
+                      scopeRisks: prev.scopeRisks.map((r) =>
+                        r.id === riskId ? applyCleanPatch(r, patch) : r
+                      ),
+                    }
+              )
             }
             onAddRisk={(risk: ScopeRiskItem) =>
               onUpdateBrief((prev) => ({
@@ -1140,6 +1244,34 @@ export function BriefWorkspace({
                     <option value="Nice-to-Have">Nice-to-Have</option>
                   </select>
                 </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <select
+                    aria-label="Requirement type"
+                    value={newReqType}
+                    onChange={(e) => setNewReqType(e.target.value as RequirementType)}
+                    className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
+                  >
+                    {REQUIREMENT_TYPES.map((typeOption) => (
+                      <option key={typeOption} value={typeOption}>
+                        {typeOption}
+                      </option>
+                    ))}
+                  </select>
+                  {newReqType === 'Non-Functional' && (
+                    <select
+                      aria-label="NFR category"
+                      value={newReqNfrCategory}
+                      onChange={(e) => setNewReqNfrCategory(e.target.value as NfrCategory)}
+                      className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
+                    >
+                      {NFR_CATEGORIES.map((nfrOpt) => (
+                        <option key={nfrOpt} value={nfrOpt}>
+                          {nfrOpt}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <textarea
                   rows={2}
                   value={newReqDesc}
@@ -1147,6 +1279,13 @@ export function BriefWorkspace({
                   placeholder="Detailed specification..."
                   className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-sm text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                   required
+                />
+                <textarea
+                  rows={2}
+                  value={newReqCriteriaText}
+                  onChange={(e) => setNewReqCriteriaText(e.target.value)}
+                  placeholder="Acceptance criteria (one testable condition per line, optional)"
+                  className="w-full rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                 />
                 <div className="flex justify-end gap-2">
                   <button
@@ -1175,6 +1314,11 @@ export function BriefWorkspace({
                 filterByStatus(brief.confirmedRequirements).map((req) => {
                   const key = `conf-${req.id}`;
                   const isEditing = editingItemKey === key;
+                  const resolvedType = req.requirementType || inferRequirementType(req);
+                  const resolvedNfr =
+                    resolvedType === 'Non-Functional'
+                      ? req.nfrCategory || inferNfrCategory(req)
+                      : undefined;
                   return (
                     <div
                       key={req.id}
@@ -1209,6 +1353,38 @@ export function BriefWorkspace({
                               <option value="Nice-to-Have">Nice-to-Have</option>
                             </select>
                           </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <select
+                              aria-label="Edit requirement type"
+                              value={editReqType}
+                              onChange={(e) =>
+                                setEditReqType(e.target.value as RequirementType)
+                              }
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
+                            >
+                              {REQUIREMENT_TYPES.map((typeOption) => (
+                                <option key={typeOption} value={typeOption}>
+                                  {typeOption}
+                                </option>
+                              ))}
+                            </select>
+                            {editReqType === 'Non-Functional' && (
+                              <select
+                                aria-label="Edit NFR category"
+                                value={editNfrCategory}
+                                onChange={(e) =>
+                                  setEditNfrCategory(e.target.value as NfrCategory)
+                                }
+                                className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
+                              >
+                                {NFR_CATEGORIES.map((nfrOpt) => (
+                                  <option key={nfrOpt} value={nfrOpt}>
+                                    {nfrOpt}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
                           <textarea
                             rows={2}
                             value={editBody}
@@ -1216,11 +1392,18 @@ export function BriefWorkspace({
                             placeholder="Description"
                             className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                           />
+                          <textarea
+                            rows={3}
+                            value={editCriteriaText}
+                            onChange={(e) => setEditCriteriaText(e.target.value)}
+                            placeholder="Acceptance criteria (one per line)"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
+                          />
                           <input
                             type="text"
                             value={editEvidence}
                             onChange={(e) => setEditEvidence(e.target.value)}
-                            placeholder="Supporting evidence quote"
+                            placeholder="Supporting evidence quote (leave blank to clear)"
                             className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
@@ -1234,8 +1417,9 @@ export function BriefWorkspace({
                             <button
                               type="button"
                               onClick={() => {
-                                const nextQuote = editEvidence.trim() || req.evidenceQuote;
-                                const quoteChanged = nextQuote !== req.evidenceQuote.trim();
+                                const nextQuote = editEvidence.trim();
+                                const prevQuote = req.evidenceQuote.trim();
+                                const quoteChanged = nextQuote !== prevQuote;
                                 const shouldReverify =
                                   (quoteChanged || !req.evidenceStatus) &&
                                   (quoteChanged ||
@@ -1245,14 +1429,22 @@ export function BriefWorkspace({
                                       kind: 'confirmed',
                                       previousSourceDocument: req.sourceDocument,
                                     })
-                                  : {};
+                                  : { evidenceQuote: nextQuote };
+                                const nextCriteria = normalizeOptionalCriteriaList(
+                                  editCriteriaText.split('\n')
+                                );
                                 updateConfirmed(req.id, {
                                   title: editTitle.trim() || req.title,
                                   description: editBody.trim() || req.description,
                                   category: editCategory.trim() || req.category,
                                   priority:
                                     (editPriority as PriorityLevel) || req.priority,
-                                  evidenceQuote: nextQuote,
+                                  requirementType: editReqType,
+                                  nfrCategory:
+                                    editReqType === 'Non-Functional'
+                                      ? editNfrCategory
+                                      : undefined,
+                                  acceptanceCriteria: nextCriteria,
                                   ...evidencePatch,
                                 });
                                 setEditingItemKey(null);
@@ -1281,6 +1473,14 @@ export function BriefWorkspace({
                                 {req.priority}
                               </span>
                               <span aria-hidden="true">·</span>
+                              <span className="text-[#FFBC7A]">{resolvedType}</span>
+                              {resolvedNfr && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[#D0FF69]">{resolvedNfr}</span>
+                                </>
+                              )}
+                              <span aria-hidden="true">·</span>
                               <span>{req.category}</span>
                               <span aria-hidden="true">·</span>
                               {renderStatusText(req.status)}
@@ -1291,26 +1491,46 @@ export function BriefWorkspace({
                             <p className="mt-1 text-xs leading-relaxed text-[#B6BCC8]">
                               {req.description}
                             </p>
+                            {req.acceptanceCriteria && req.acceptanceCriteria.length > 0 && (
+                              <div className="mt-2 rounded-lg border border-white/[0.06] bg-[#0B0D10] px-3 py-2">
+                                <p className="text-[11px] font-medium text-[#D0FF69]">
+                                  Acceptance Criteria
+                                </p>
+                                <ul className="mt-1 space-y-1 text-xs text-[#C9C5BC]">
+                                  {req.acceptanceCriteria.map((criterion, idx) => (
+                                    <li key={idx} className="leading-relaxed">
+                                      — {criterion}
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            )}
                             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
-                              <span className="italic">
-                                Evidence: &ldquo;{req.evidenceQuote}&rdquo;
-                              </span>
-                              {req.evidenceStatus !== 'scope_change_derived' && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    inspectEvidenceQuote(
-                                      req.evidenceQuote,
-                                      req.evidenceStatus,
-                                      req.sourceDocument
-                                    )
-                                  }
-                                  className="text-[11px] font-medium text-[#FF7135] hover:underline"
-                                >
-                                  {req.evidenceVerified === false
-                                    ? 'Check source'
-                                    : 'Verify in source'}
-                                </button>
+                              {req.evidenceQuote ? (
+                                <>
+                                  <span className="italic">
+                                    Evidence: &ldquo;{req.evidenceQuote}&rdquo;
+                                  </span>
+                                  {req.evidenceStatus !== 'scope_change_derived' && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        inspectEvidenceQuote(
+                                          req.evidenceQuote,
+                                          req.evidenceStatus,
+                                          req.sourceDocument
+                                        )
+                                      }
+                                      className="text-[11px] font-medium text-[#FF7135] hover:underline"
+                                    >
+                                      {req.evidenceVerified === false
+                                        ? 'Check source'
+                                        : 'Verify in source'}
+                                    </button>
+                                  )}
+                                </>
+                              ) : (
+                                <span>No evidence quote provided — human review required.</span>
                               )}
                             </div>
                           </div>
@@ -1325,6 +1545,11 @@ export function BriefWorkspace({
                                 setEditCategory(req.category);
                                 setEditEvidence(req.evidenceQuote);
                                 setEditPriority(req.priority);
+                                setEditReqType(resolvedType);
+                                setEditNfrCategory(resolvedNfr || 'General');
+                                setEditCriteriaText(
+                                  (req.acceptanceCriteria || []).join('\n')
+                                );
                               }}
                               title="Edit requirement"
                               className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
@@ -1393,7 +1618,8 @@ export function BriefWorkspace({
                 </h2>
                 <p className="mt-0.5 text-xs text-[#9A9E96]">
                   Vague or unquantified statements flagged for client sign-off. Approve to
-                  lock in the suggested interpretation.
+                  lock in the suggested interpretation (provisional criteria remain
+                  unconfirmed until client sign-off).
                 </p>
               </div>
 
@@ -1406,6 +1632,11 @@ export function BriefWorkspace({
                 filterByStatus(brief.ambiguousRequirements).map((amb) => {
                   const key = `amb-${amb.id}`;
                   const isEditing = editingItemKey === key;
+                  const resolvedType = amb.requirementType || inferRequirementType(amb);
+                  const resolvedNfr =
+                    resolvedType === 'Non-Functional'
+                      ? amb.nfrCategory || inferNfrCategory(amb)
+                      : undefined;
                   return (
                     <div
                       key={amb.id}
@@ -1415,13 +1646,45 @@ export function BriefWorkspace({
                     >
                       {isEditing ? (
                         <div className="space-y-2.5">
-                          <input
-                            type="text"
-                            value={editTitle}
-                            onChange={(e) => setEditTitle(e.target.value)}
-                            placeholder="Title"
-                            className="w-full rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
-                          />
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                            <input
+                              type="text"
+                              value={editTitle}
+                              onChange={(e) => setEditTitle(e.target.value)}
+                              placeholder="Title"
+                              className="sm:col-span-2 rounded-lg border border-[#FF7135]/60 bg-[#0F1114] px-3 py-1.5 text-sm text-[#F7F5EE] focus:outline-none"
+                            />
+                            <select
+                              aria-label="Edit ambiguous requirement type"
+                              value={editReqType}
+                              onChange={(e) =>
+                                setEditReqType(e.target.value as RequirementType)
+                              }
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
+                            >
+                              {REQUIREMENT_TYPES.map((typeOption) => (
+                                <option key={typeOption} value={typeOption}>
+                                  {typeOption}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          {editReqType === 'Non-Functional' && (
+                            <select
+                              aria-label="Edit ambiguous NFR category"
+                              value={editNfrCategory}
+                              onChange={(e) =>
+                                setEditNfrCategory(e.target.value as NfrCategory)
+                              }
+                              className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
+                            >
+                              {NFR_CATEGORIES.map((nfrOpt) => (
+                                <option key={nfrOpt} value={nfrOpt}>
+                                  {nfrOpt}
+                                </option>
+                              ))}
+                            </select>
+                          )}
                           <textarea
                             rows={2}
                             value={editBody}
@@ -1436,11 +1699,18 @@ export function BriefWorkspace({
                             placeholder="Suggested interpretation"
                             className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
                           />
+                          <textarea
+                            rows={3}
+                            value={editCriteriaText}
+                            onChange={(e) => setEditCriteriaText(e.target.value)}
+                            placeholder="Provisional suggested acceptance criteria (one per line, pending client confirmation)"
+                            className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
+                          />
                           <input
                             type="text"
                             value={editEvidence}
                             onChange={(e) => setEditEvidence(e.target.value)}
-                            placeholder="Supporting evidence quote"
+                            placeholder="Supporting evidence quote (leave blank to clear)"
                             className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
@@ -1454,21 +1724,29 @@ export function BriefWorkspace({
                             <button
                               type="button"
                               onClick={() => {
-                                const nextQuote = editEvidence.trim() || amb.evidenceQuote;
-                                const quoteChanged = nextQuote !== amb.evidenceQuote.trim();
+                                const nextQuote = editEvidence.trim();
+                                const prevQuote = amb.evidenceQuote.trim();
                                 const evidencePatch =
-                                  quoteChanged || !amb.evidenceStatus
+                                  nextQuote !== prevQuote || !amb.evidenceStatus
                                     ? evaluateEditedEvidence(nextQuote, project.rawInput, {
                                         kind: 'ambiguous',
                                         previousSourceDocument: amb.sourceDocument,
                                       })
-                                    : {};
+                                    : { evidenceQuote: nextQuote };
+                                const nextSuggestedCriteria = normalizeOptionalCriteriaList(
+                                  editCriteriaText.split('\n')
+                                );
                                 updateAmbiguous(amb.id, {
                                   title: editTitle.trim() || amb.title,
                                   ambiguityReason: editBody.trim() || amb.ambiguityReason,
                                   suggestedInterpretation:
                                     editSecondary.trim() || amb.suggestedInterpretation,
-                                  evidenceQuote: nextQuote,
+                                  requirementType: editReqType,
+                                  nfrCategory:
+                                    editReqType === 'Non-Functional'
+                                      ? editNfrCategory
+                                      : undefined,
+                                  suggestedAcceptanceCriteria: nextSuggestedCriteria,
                                   ...evidencePatch,
                                 });
                                 setEditingItemKey(null);
@@ -1495,6 +1773,14 @@ export function BriefWorkspace({
                             <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[#9A9E96]">
                               <span className="text-[#FF963D]">Ambiguity Flagged</span>
                               <span aria-hidden="true">·</span>
+                              <span className="text-[#FFBC7A]">{resolvedType}</span>
+                              {resolvedNfr && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[#D0FF69]">{resolvedNfr}</span>
+                                </>
+                              )}
+                              <span aria-hidden="true">·</span>
                               {renderStatusText(amb.status)}
                             </div>
                             <h3 className="mt-1 text-sm font-semibold text-[#F7F5EE]">
@@ -1508,23 +1794,44 @@ export function BriefWorkspace({
                               <span className="font-medium">Suggested baseline: </span>
                               {amb.suggestedInterpretation}
                             </p>
+                            {amb.suggestedAcceptanceCriteria &&
+                              amb.suggestedAcceptanceCriteria.length > 0 && (
+                                <div className="mt-2 rounded-lg border border-amber-500/20 bg-amber-500/5 px-3 py-2">
+                                  <p className="text-[11px] font-medium text-amber-200">
+                                    Provisional Suggested Acceptance Criteria (Pending Client Confirmation)
+                                  </p>
+                                  <ul className="mt-1 space-y-1 text-xs text-[#C9C5BC]">
+                                    {amb.suggestedAcceptanceCriteria.map((criterion, idx) => (
+                                      <li key={idx} className="leading-relaxed">
+                                        — {criterion}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                </div>
+                              )}
                             <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-[#9A9E96]">
-                              <span className="italic">
-                                Evidence: &ldquo;{amb.evidenceQuote}&rdquo;
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  inspectEvidenceQuote(
-                                    amb.evidenceQuote,
-                                    amb.evidenceStatus,
-                                    amb.sourceDocument
-                                  )
-                                }
-                                className="text-[11px] font-medium text-[#FF7135] hover:underline"
-                              >
-                                {amb.evidenceVerified ? 'Verify in source' : 'Check source'}
-                              </button>
+                              {amb.evidenceQuote ? (
+                                <>
+                                  <span className="italic">
+                                    Evidence: &ldquo;{amb.evidenceQuote}&rdquo;
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      inspectEvidenceQuote(
+                                        amb.evidenceQuote,
+                                        amb.evidenceStatus,
+                                        amb.sourceDocument
+                                      )
+                                    }
+                                    className="text-[11px] font-medium text-[#FF7135] hover:underline"
+                                  >
+                                    {amb.evidenceVerified ? 'Verify in source' : 'Check source'}
+                                  </button>
+                                </>
+                              ) : (
+                                <span>No evidence quote provided — human review required.</span>
+                              )}
                             </div>
                           </div>
 
@@ -1537,6 +1844,11 @@ export function BriefWorkspace({
                                 setEditBody(amb.ambiguityReason);
                                 setEditSecondary(amb.suggestedInterpretation);
                                 setEditEvidence(amb.evidenceQuote);
+                                setEditReqType(resolvedType);
+                                setEditNfrCategory(resolvedNfr || 'General');
+                                setEditCriteriaText(
+                                  (amb.suggestedAcceptanceCriteria || []).join('\n')
+                                );
                               }}
                               title="Edit ambiguity"
                               className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
@@ -1648,6 +1960,34 @@ export function BriefWorkspace({
                     <option value="Low">Low Impact</option>
                   </select>
                 </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <select
+                    aria-label="Missing requirement type"
+                    value={newMissType}
+                    onChange={(e) => setNewMissType(e.target.value as RequirementType)}
+                    className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
+                  >
+                    {REQUIREMENT_TYPES.map((typeOption) => (
+                      <option key={typeOption} value={typeOption}>
+                        {typeOption}
+                      </option>
+                    ))}
+                  </select>
+                  {newMissType === 'Non-Functional' && (
+                    <select
+                      aria-label="Missing requirement NFR category"
+                      value={newMissNfrCategory}
+                      onChange={(e) => setNewMissNfrCategory(e.target.value as NfrCategory)}
+                      className="rounded-lg border border-[#22251F] bg-[#131519] px-3 py-2 text-xs text-[#F7F5EE] focus:border-[#FF7135] focus:outline-none"
+                    >
+                      {NFR_CATEGORIES.map((nfrOpt) => (
+                        <option key={nfrOpt} value={nfrOpt}>
+                          {nfrOpt}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
                 <textarea
                   rows={2}
                   value={newMissDesc}
@@ -1690,6 +2030,11 @@ export function BriefWorkspace({
                 filterByStatus(brief.missingRequirements).map((miss) => {
                   const key = `miss-${miss.id}`;
                   const isEditing = editingItemKey === key;
+                  const resolvedType = miss.requirementType || inferRequirementType(miss);
+                  const resolvedNfr =
+                    resolvedType === 'Non-Functional'
+                      ? miss.nfrCategory || inferNfrCategory(miss)
+                      : undefined;
                   return (
                     <div
                       key={miss.id}
@@ -1723,6 +2068,38 @@ export function BriefWorkspace({
                               <option value="Low">Low Impact</option>
                             </select>
                           </div>
+                          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                            <select
+                              aria-label="Edit missing requirement type"
+                              value={editReqType}
+                              onChange={(e) =>
+                                setEditReqType(e.target.value as RequirementType)
+                              }
+                              className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
+                            >
+                              {REQUIREMENT_TYPES.map((typeOption) => (
+                                <option key={typeOption} value={typeOption}>
+                                  {typeOption}
+                                </option>
+                              ))}
+                            </select>
+                            {editReqType === 'Non-Functional' && (
+                              <select
+                                aria-label="Edit missing NFR category"
+                                value={editNfrCategory}
+                                onChange={(e) =>
+                                  setEditNfrCategory(e.target.value as NfrCategory)
+                                }
+                                className="rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs text-[#F7F5EE] focus:outline-none"
+                              >
+                                {NFR_CATEGORIES.map((nfrOpt) => (
+                                  <option key={nfrOpt} value={nfrOpt}>
+                                    {nfrOpt}
+                                  </option>
+                                ))}
+                              </select>
+                            )}
+                          </div>
                           <textarea
                             rows={2}
                             value={editBody}
@@ -1741,7 +2118,7 @@ export function BriefWorkspace({
                             type="text"
                             value={editEvidence}
                             onChange={(e) => setEditEvidence(e.target.value)}
-                            placeholder="Supporting evidence quote (optional)"
+                            placeholder="Supporting evidence quote (optional, leave blank to clear)"
                             className="w-full rounded-lg border border-[#22251F] bg-[#0F1114] px-3 py-1.5 text-xs italic text-[#A3A9B5] focus:border-[#FF7135] focus:outline-none"
                           />
                           <div className="flex justify-end gap-2">
@@ -1757,20 +2134,44 @@ export function BriefWorkspace({
                               onClick={() => {
                                 const nextQuote = editEvidence.trim();
                                 const prevQuote = (miss.evidenceQuote || '').trim();
-                                const quoteChanged = nextQuote !== prevQuote;
-                                const evidencePatch =
-                                  nextQuote && (quoteChanged || !miss.evidenceStatus)
-                                    ? evaluateEditedEvidence(nextQuote, project.rawInput, {
-                                        kind: 'missing',
-                                        previousSourceDocument: miss.sourceDocument,
-                                      })
-                                    : {};
+                                let evidencePatch: Partial<MissingRequirement> = {};
+                                if (!nextQuote) {
+                                  evidencePatch = {
+                                    evidenceQuote: undefined,
+                                    evidenceVerified: undefined,
+                                    evidenceStatus: undefined,
+                                    sourceDocument: undefined,
+                                    interpretationConfidence: 'Medium',
+                                  };
+                                } else if (nextQuote !== prevQuote || !miss.evidenceStatus) {
+                                  const evaluated = evaluateEditedEvidence(
+                                    nextQuote,
+                                    project.rawInput,
+                                    {
+                                      kind: 'missing',
+                                      previousSourceDocument: miss.sourceDocument,
+                                    }
+                                  );
+                                  evidencePatch = {
+                                    evidenceQuote: evaluated.evidenceQuote,
+                                    evidenceVerified: evaluated.evidenceVerified,
+                                    evidenceStatus: evaluated.evidenceStatus,
+                                    interpretationConfidence:
+                                      evaluated.interpretationConfidence,
+                                    sourceDocument: evaluated.sourceDocument,
+                                  };
+                                }
                                 updateMissing(miss.id, {
                                   title: editTitle.trim() || miss.title,
                                   description: editBody.trim() || miss.description,
                                   rationale: editSecondary.trim() || miss.rationale,
                                   category: editCategory.trim() || miss.category,
                                   impact: (editPriority as ImpactLevel) || miss.impact,
+                                  requirementType: editReqType,
+                                  nfrCategory:
+                                    editReqType === 'Non-Functional'
+                                      ? editNfrCategory
+                                      : undefined,
                                   ...evidencePatch,
                                 });
                                 setEditingItemKey(null);
@@ -1804,6 +2205,14 @@ export function BriefWorkspace({
                               >
                                 {miss.impact} Impact
                               </span>
+                              <span aria-hidden="true">·</span>
+                              <span className="text-[#FFBC7A]">{resolvedType}</span>
+                              {resolvedNfr && (
+                                <>
+                                  <span aria-hidden="true">·</span>
+                                  <span className="text-[#D0FF69]">{resolvedNfr}</span>
+                                </>
+                              )}
                               <span aria-hidden="true">·</span>
                               <span>{miss.category}</span>
                               <span aria-hidden="true">·</span>
@@ -1851,6 +2260,8 @@ export function BriefWorkspace({
                                 setEditCategory(miss.category);
                                 setEditPriority(miss.impact);
                                 setEditEvidence(miss.evidenceQuote || '');
+                                setEditReqType(resolvedType);
+                                setEditNfrCategory(resolvedNfr || 'General');
                               }}
                               title="Edit missing requirement"
                               className="rounded-md p-1.5 text-[#9A9E96] hover:bg-[#191B16] hover:text-[#F7F5EE]"
@@ -1908,6 +2319,30 @@ export function BriefWorkspace({
             </SpatialCard>
           </section>
         </div>
+      )}
+
+      {/* TAB 3: ASSUMPTIONS & CONSTRAINTS */}
+      {activeTab === 'assumptions' && (
+        <AssumptionsConstraintsPanel
+          brief={brief}
+          rawInput={project.rawInput}
+          cloudAssumptionsEnabled={isFirestoreAssumptionsConstraintsEnabled()}
+          onUpdateAssumptions={(updater) =>
+            onUpdateBrief((prev) =>
+              sanitizeBriefRelationships({
+                ...prev,
+                assumptions: updater(prev.assumptions || []),
+              })
+            )
+          }
+          onUpdateConstraints={(updater) =>
+            onUpdateBrief((prev) => ({
+              ...prev,
+              constraints: updater(prev.constraints || []),
+            }))
+          }
+          onInspectEvidence={inspectEvidenceQuote}
+        />
       )}
 
       {/* CONFLICTS TAB */}
@@ -2212,9 +2647,13 @@ export function BriefWorkspace({
                               onClick={async () => {
                                 setReevaluatingQId(q.id);
                                 try {
+                                  const authHeaders = await getFirebaseAuthHeaders();
                                   const res = await fetch('/api/questions/reevaluate', {
                                     method: 'POST',
-                                    headers: { 'Content-Type': 'application/json' },
+                                    headers: {
+                                      'Content-Type': 'application/json',
+                                      ...authHeaders,
+                                    },
                                     body: JSON.stringify({
                                       brief,
                                       questionId: q.id,
@@ -2397,20 +2836,29 @@ export function BriefWorkspace({
           onAcceptProposal={(proposal) =>
             onUpdateBrief((prev) => {
               const addedReqs: ConfirmedRequirement[] = proposal.newRequirements.map(
-                (nr, idx) => ({
-                  id: `req-chg-${Date.now()}-${idx}`,
-                  reqCode: getNextReqCode(prev, idx),
-                  title: nr.title,
-                  description: nr.description,
-                  category: nr.category,
-                  priority: nr.priority,
-                  evidenceQuote: `Scope change proposal (${proposal.id}): ${proposal.proposedChange.slice(0, 180)}`,
-                  evidenceVerified: false,
-                  evidenceStatus: 'scope_change_derived',
-                  classification: 'Explicit',
-                  interpretationConfidence: 'Medium',
-                  status: 'approved',
-                })
+                (nr, idx) => {
+                  const requirementType = inferRequirementType(nr);
+                  const nfrCategory =
+                    requirementType === 'Non-Functional'
+                      ? inferNfrCategory(nr)
+                      : undefined;
+                  return {
+                    id: `req-chg-${Date.now()}-${idx}`,
+                    reqCode: getNextReqCode(prev, idx),
+                    title: nr.title,
+                    description: nr.description,
+                    category: nr.category,
+                    requirementType,
+                    ...(nfrCategory ? { nfrCategory } : {}),
+                    priority: nr.priority,
+                    evidenceQuote: `Scope change proposal (${proposal.id}): ${proposal.proposedChange.slice(0, 180)}`,
+                    evidenceVerified: false,
+                    evidenceStatus: 'scope_change_derived',
+                    classification: 'Explicit',
+                    interpretationConfidence: 'Medium',
+                    status: 'approved',
+                  };
+                }
               );
               const addedRisks: ScopeRiskItem[] = proposal.riskChanges.map((rc, idx) => ({
                 id: `risk-chg-${Date.now()}-${idx}`,

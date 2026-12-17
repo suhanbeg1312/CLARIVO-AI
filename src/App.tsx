@@ -29,6 +29,8 @@ import {
   deleteProjectFromFirestore,
   fetchUserProjectsFromFirestore,
   formatFirebaseAuthError,
+  getFirebaseAuthHeaders,
+  isFirestoreAssumptionsConstraintsEnabled,
   saveProjectToFirestore,
   signInWithGoogle,
   signOutUser,
@@ -306,14 +308,15 @@ export default function App() {
         partialProjectId: baseProject.id,
       });
       try {
+        const authHeaders = await getFirebaseAuthHeaders();
         const depRes = await fetchWithTimeout(
           '/api/dependencies/suggest',
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
             body: JSON.stringify({ brief: workingBrief }),
           },
-          62_000
+          90_000
         );
         if (!depRes.ok) {
           const parsedErr = await parseApiErrorResponse(depRes, 'Dependency mapping');
@@ -367,17 +370,18 @@ export default function App() {
         .slice(0, 5)
         .map((r) => r.id);
       try {
+        const authHeaders = await getFirebaseAuthHeaders();
         const tcRes = await fetchWithTimeout(
           '/api/test-cases/generate',
           {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { 'Content-Type': 'application/json', ...authHeaders },
             body: JSON.stringify({
               brief: workingBrief,
               requirementIds: mustIds.length > 0 ? mustIds : undefined,
             }),
           },
-          62_000
+          90_000
         );
         if (!tcRes.ok) {
           const parsedErr = await parseApiErrorResponse(tcRes, 'QA test generation');
@@ -448,11 +452,12 @@ export default function App() {
         total: 5,
         label: 'Extracting requirements, evidence, risks & conflicts...',
       });
+      const authHeaders = await getFirebaseAuthHeaders();
       const response = await fetchWithTimeout(
         '/api/analyze',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({
             rawInput: payload.rawInput,
             projectTitleHint: payload.projectTitleHint,
@@ -460,7 +465,7 @@ export default function App() {
             deferDependencies: true,
           }),
         },
-        62_000
+        90_000
       );
 
       if (!response.ok) {
@@ -596,13 +601,23 @@ export default function App() {
     await signOutUser();
   };
 
+  const cloudAssumptionsEnabled = isFirestoreAssumptionsConstraintsEnabled();
+  const hasLocalOnlyAssumptionsOrConstraints =
+    !cloudAssumptionsEnabled &&
+    Boolean(
+      (activeProject?.brief.assumptions && activeProject.brief.assumptions.length > 0) ||
+        (activeProject?.brief.constraints && activeProject.brief.constraints.length > 0)
+    );
+
   const syncStatusLabel = !user
     ? 'Auto-saved locally'
     : cloudState === 'syncing'
       ? 'Syncing to cloud...'
       : cloudState === 'error'
         ? 'Saved locally (cloud sync retry needed)'
-        : 'Synced to cloud & local';
+        : hasLocalOnlyAssumptionsOrConstraints
+          ? 'Synced to cloud (assumptions & constraints local only)'
+          : 'Synced to cloud & local';
 
   const breadcrumbLabel =
     activeView === 'dashboard'
@@ -638,7 +653,9 @@ export default function App() {
               ? 'Syncing changes to Firestore...'
               : cloudState === 'error'
                 ? 'Cloud sync warning — edits kept locally'
-                : 'Firestore cloud sync active'}
+                : cloudAssumptionsEnabled
+                  ? 'Firestore cloud sync active'
+                  : 'Firestore cloud sync active (assumptions & constraints stay local)'}
           </p>
         </div>
       ) : (

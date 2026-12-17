@@ -85,6 +85,7 @@ function resolveFirebaseConfig(): ResolvedFirebaseConfig {
 }
 
 const resolvedFirebaseConfig = resolveFirebaseConfig();
+export const FIREBASE_PROJECT_ID = resolvedFirebaseConfig.projectId;
 const app = initializeApp(resolvedFirebaseConfig);
 export const db = resolvedFirebaseConfig.firestoreDatabaseId
   ? getFirestore(app, resolvedFirebaseConfig.firestoreDatabaseId)
@@ -206,7 +207,9 @@ async function testConnection() {
   }
 }
 
-void testConnection();
+if (typeof window !== 'undefined') {
+  void testConnection();
+}
 
 export function subscribeToAuth(callback: (user: User | null) => void) {
   return onAuthStateChanged(auth, callback);
@@ -261,6 +264,24 @@ function stripUndefinedDeep<T>(value: T): T {
   return value;
 }
 
+export async function getFirebaseAuthHeaders(): Promise<Record<string, string>> {
+  const user = auth.currentUser;
+  if (!user) return {};
+  try {
+    const token = await user.getIdToken();
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+const ENABLE_FIRESTORE_ASSUMPTIONS_CONSTRAINTS =
+  readClientEnv('VITE_ENABLE_FIRESTORE_ASSUMPTIONS_CONSTRAINTS') === 'true';
+
+export function isFirestoreAssumptionsConstraintsEnabled(): boolean {
+  return ENABLE_FIRESTORE_ASSUMPTIONS_CONSTRAINTS;
+}
+
 function sanitizeBriefForFirestore(brief: AnalysisBrief): AnalysisBrief {
   const sanitized: AnalysisBrief = {
     projectTitle: brief.projectTitle.slice(0, 200) || 'Untitled Brief',
@@ -298,6 +319,16 @@ function sanitizeBriefForFirestore(brief: AnalysisBrief): AnalysisBrief {
     testCases: (brief.testCases || []).slice(0, 120),
     documents: (brief.documents || []).slice(0, 20),
     suggestions: (brief.suggestions || []).slice(0, 30),
+    ...(ENABLE_FIRESTORE_ASSUMPTIONS_CONSTRAINTS &&
+    brief.assumptions &&
+    brief.assumptions.length > 0
+      ? { assumptions: brief.assumptions.slice(0, 60) }
+      : {}),
+    ...(ENABLE_FIRESTORE_ASSUMPTIONS_CONSTRAINTS &&
+    brief.constraints &&
+    brief.constraints.length > 0
+      ? { constraints: brief.constraints.slice(0, 60) }
+      : {}),
   };
   return stripUndefinedDeep(sanitized);
 }

@@ -9,7 +9,29 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { getFirebaseAuthHeaders } from '../../lib/firebase.ts';
 import type { AnalysisBrief } from '../../types/clarivo.ts';
+
+const PORTAL_OWNER_KEYS_STORAGE = 'clarivo_portal_owner_keys_v1';
+
+function getOrCreatePortalOwnerKey(projectId: string): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = window.localStorage.getItem(PORTAL_OWNER_KEYS_STORAGE);
+    const map: Record<string, string> = raw ? (JSON.parse(raw) as Record<string, string>) : {};
+    if (typeof map[projectId] === 'string' && map[projectId].length >= 16) {
+      return map[projectId];
+    }
+    const bytes = new Uint8Array(24);
+    window.crypto.getRandomValues(bytes);
+    const newKey = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    map[projectId] = newKey;
+    window.localStorage.setItem(PORTAL_OWNER_KEYS_STORAGE, JSON.stringify(map));
+    return newKey;
+  } catch {
+    return '';
+  }
+}
 
 interface PortalSessionSummary {
   token: string;
@@ -70,22 +92,35 @@ export function ClientPortalModal({
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const getPortalRequestHeaders = useCallback(async () => {
+    const authHeaders = await getFirebaseAuthHeaders();
+    const ownerKey = getOrCreatePortalOwnerKey(projectId);
+    return {
+      ...authHeaders,
+      ...(ownerKey ? { 'X-Clarivo-Portal-Key': ownerKey } : {}),
+    };
+  }, [projectId]);
+
   const fetchSessions = useCallback(async () => {
     setLoading(true);
     try {
+      const headers = await getPortalRequestHeaders();
       const res = await fetch(
-        `/api/portal/status/${encodeURIComponent(projectId)}`
+        `/api/portal/status/${encodeURIComponent(projectId)}`,
+        { headers }
       );
       const body = await res.json().catch(() => null);
       if (res.ok && Array.isArray(body?.sessions)) {
         setSessions(body.sessions);
+      } else if (!res.ok && body?.error) {
+        setError(body.error);
       }
     } catch {
       // Ignore transient fetch failure
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [getPortalRequestHeaders, projectId]);
 
   useEffect(() => {
     void fetchSessions();
@@ -126,9 +161,10 @@ export function ClientPortalModal({
           timelineAndComplexityImpact: c.timelineAndComplexityImpact,
         }));
 
+      const portalHeaders = await getPortalRequestHeaders();
       const res = await fetch('/api/portal/create', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...portalHeaders },
         body: JSON.stringify({
           projectId,
           projectTitle: brief.projectTitle,
@@ -154,20 +190,27 @@ export function ClientPortalModal({
   };
 
   const handleRevoke = async (token: string) => {
-    await fetch('/api/portal/revoke', {
+    const portalHeaders = await getPortalRequestHeaders();
+    const res = await fetch('/api/portal/revoke', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...portalHeaders },
       body: JSON.stringify({ token, projectId }),
     });
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      setError(body?.error || 'Could not revoke portal link.');
+      return;
+    }
     await fetchSessions();
   };
 
   const handleSyncSubmission = async (session: PortalSessionSummary) => {
     if (!session.submission) return;
     onApplySubmission(session.submission);
+    const portalHeaders = await getPortalRequestHeaders();
     await fetch('/api/portal/mark-synced', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...portalHeaders },
       body: JSON.stringify({ token: session.token, projectId }),
     });
     await fetchSessions();

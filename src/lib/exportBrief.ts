@@ -1,6 +1,25 @@
 import { jsPDF } from 'jspdf';
+import {
+  findRelatedRequirementIdsForConstraint,
+  resolveRequirementLabel,
+} from './evidence.ts';
 import { computeLiveReadiness } from './readiness.ts';
-import type { ClarivoProject } from '../types/clarivo.ts';
+import type {
+  ClarivoProject,
+  NfrCategory,
+  RequirementType,
+} from '../types/clarivo.ts';
+
+function formatRequirementTypeLabel(item: {
+  requirementType?: RequirementType;
+  nfrCategory?: NfrCategory;
+}): string {
+  if (!item.requirementType) return '';
+  if (item.requirementType === 'Non-Functional' && item.nfrCategory) {
+    return `${item.requirementType} · ${item.nfrCategory}`;
+  }
+  return item.requirementType;
+}
 
 export function formatBriefAsMarkdown(project: ClarivoProject): string {
   const { brief } = project;
@@ -14,6 +33,10 @@ export function formatBriefAsMarkdown(project: ClarivoProject): string {
   const approvedMissing = brief.missingRequirements.filter(
     (r) => r.status !== 'rejected'
   );
+  const activeAssumptions = (brief.assumptions || []).filter(
+    (a) => a.status !== 'rejected'
+  );
+  const constraints = brief.constraints || [];
   const activeQuestions = brief.prioritisedQuestions.filter(
     (q) => q.status !== 'rejected'
   );
@@ -56,13 +79,30 @@ export function formatBriefAsMarkdown(project: ClarivoProject): string {
     `Target Users: ${brief.targetUsers.join(', ')}`,
     '',
     '### Scope Boundaries',
-    '**In Scope:**',
+    '**Confirmed In Scope:**',
     ...brief.inScope.map((item) => `- ${item}`),
     '',
-    '**Out of Scope / Deferred:**',
+    '**Explicitly Out of Scope / Proposed Phase 2:**',
     ...(brief.outOfScope.length > 0
       ? brief.outOfScope.map((item) => `- ${item}`)
-      : ['- None specified']),
+      : ['- No explicit exclusions or Phase 2 deferrals stated']),
+    ...(() => {
+      const unconfirmedItems = [
+        ...brief.ambiguousRequirements
+          .filter((a) => a.status === 'pending')
+          .map((a) => `${a.reqCode ? `${a.reqCode} · ` : ''}${a.title}`),
+        ...brief.missingRequirements
+          .filter((m) => m.status === 'pending')
+          .map((m) => `${m.reqCode ? `${m.reqCode} · ` : ''}${m.title}`),
+      ];
+      return unconfirmedItems.length > 0
+        ? [
+            '',
+            '**Unconfirmed / Requires Clarification:**',
+            ...unconfirmedItems.map((item) => `- ${item}`),
+          ]
+        : [];
+    })(),
     '',
     '## Readiness Breakdown & Drivers',
     `- Clarity: ${readiness.breakdown.clarity}/100`,
@@ -74,31 +114,121 @@ export function formatBriefAsMarkdown(project: ClarivoProject): string {
     '',
     '## Confirmed Requirements',
     ...(approvedConfirmed.length > 0
-      ? approvedConfirmed.flatMap((req, idx) => [
-          `- **${req.reqCode || `REQ-${String(idx + 1).padStart(3, '0')}`} [${req.priority}] ${req.title}** (${req.category}) — Status: ${req.status.toUpperCase()} | Confidence: ${req.interpretationConfidence || 'Medium'} | Evidence: ${req.evidenceStatus || 'verified_verbatim'}`,
-          `  ${req.description}`,
-          `  > Evidence${req.sourceDocument ? ` (${req.sourceDocument})` : ''}: "${req.evidenceQuote}"`,
-        ])
+      ? approvedConfirmed.flatMap((req, idx) => {
+          const typeLabel = formatRequirementTypeLabel(req);
+          const itemLines: string[] = [
+            `- **${req.reqCode || `REQ-${String(idx + 1).padStart(3, '0')}`} [${req.priority}] ${req.title}** (${typeLabel ? `${typeLabel} · ` : ''}${req.category}) — Status: ${req.status.toUpperCase()} | Confidence: ${req.interpretationConfidence || 'Medium'} | Evidence: ${req.evidenceStatus || 'verified_verbatim'}`,
+            `  ${req.description}`,
+          ];
+          if (req.acceptanceCriteria && req.acceptanceCriteria.length > 0) {
+            itemLines.push('  Acceptance Criteria:');
+            for (const criterion of req.acceptanceCriteria) {
+              itemLines.push(`  - ${criterion}`);
+            }
+          }
+          if (req.evidenceQuote?.trim()) {
+            itemLines.push(
+              `  > Evidence${req.sourceDocument ? ` (${req.sourceDocument})` : ''}: "${req.evidenceQuote}"`
+            );
+          } else {
+            itemLines.push('  > Evidence: Not provided (human review required)');
+          }
+          return itemLines;
+        })
       : ['- No active confirmed requirements.']),
     '',
     '## Ambiguous Requirements Requiring Clarification',
     ...(approvedAmbiguous.length > 0
-      ? approvedAmbiguous.flatMap((amb) => [
-          `- **${amb.reqCode || amb.id}: ${amb.title}** — Status: ${amb.status.toUpperCase()} | Confidence: ${amb.interpretationConfidence || 'Medium'}`,
-          `  Issue: ${amb.ambiguityReason}`,
-          `  Suggested Interpretation: ${amb.suggestedInterpretation}`,
-          `  > Evidence: "${amb.evidenceQuote}"`,
-        ])
+      ? approvedAmbiguous.flatMap((amb) => {
+          const typeLabel = formatRequirementTypeLabel(amb);
+          const itemLines: string[] = [
+            `- **${amb.reqCode || amb.id}: ${amb.title}**${typeLabel ? ` (${typeLabel})` : ''} — Status: ${amb.status.toUpperCase()} | Confidence: ${amb.interpretationConfidence || 'Medium'}`,
+            `  Issue: ${amb.ambiguityReason}`,
+            ...(amb.suggestedInterpretation?.trim()
+              ? [`  Suggested Interpretation: ${amb.suggestedInterpretation}`]
+              : []),
+          ];
+          if (
+            amb.suggestedAcceptanceCriteria &&
+            amb.suggestedAcceptanceCriteria.length > 0
+          ) {
+            itemLines.push(
+              '  Provisional Suggested Acceptance Criteria (Pending Client Confirmation):'
+            );
+            for (const criterion of amb.suggestedAcceptanceCriteria) {
+              itemLines.push(`  - ${criterion}`);
+            }
+          }
+          if (amb.evidenceQuote?.trim()) {
+            itemLines.push(
+              `  > Evidence${amb.sourceDocument ? ` (${amb.sourceDocument})` : ''}: "${amb.evidenceQuote}"`
+            );
+          } else {
+            itemLines.push('  > Evidence: Not provided (human review required)');
+          }
+          return itemLines;
+        })
       : ['- No active ambiguous requirements.']),
     '',
     '## Missing Technical Requirements & Gaps',
     ...(approvedMissing.length > 0
-      ? approvedMissing.flatMap((miss) => [
-          `- **${miss.reqCode || miss.id} [${miss.impact} Impact] ${miss.title}** (${miss.category}) — Status: ${miss.status.toUpperCase()}`,
-          `  ${miss.description}`,
-          `  Rationale: ${miss.rationale}`,
-        ])
+      ? approvedMissing.flatMap((miss) => {
+          const typeLabel = formatRequirementTypeLabel(miss);
+          const itemLines: string[] = [
+            `- **${miss.reqCode || miss.id} [${miss.impact || 'Medium'} Impact] ${miss.title}** (${typeLabel ? `${typeLabel} · ` : ''}${miss.category}) — Status: ${miss.status.toUpperCase()}`,
+            `  ${miss.description}`,
+            `  Rationale: ${miss.rationale}`,
+          ];
+          if (miss.evidenceQuote?.trim()) {
+            itemLines.push(
+              `  > Evidence (${miss.evidenceStatus || 'unverified_needs_review'}${miss.sourceDocument ? ` · ${miss.sourceDocument}` : ''}): "${miss.evidenceQuote}"`
+            );
+          }
+          return itemLines;
+        })
       : ['- No active missing requirements.']),
+    '',
+    '## Project Assumptions',
+    ...(activeAssumptions.length > 0
+      ? activeAssumptions.flatMap((asm) => {
+          const relatedLabels = (asm.relatedRequirementIds || [])
+            .map((id) => resolveRequirementLabel(brief, id))
+            .filter(Boolean);
+          return [
+            `- **${asm.id.toUpperCase()}: ${asm.statement}** — Status: ${asm.status.toUpperCase()}`,
+            `  Basis: ${asm.basis}`,
+            `  Risk if Wrong: ${asm.riskIfWrong}`,
+            ...(relatedLabels.length > 0
+              ? [`  Related Requirements: ${relatedLabels.join(', ')}`]
+              : []),
+          ];
+        })
+      : ['- No active assumptions recorded.']),
+    '',
+    '## Technical & Project Constraints',
+    ...(constraints.length > 0
+      ? constraints.flatMap((con) => {
+          const alignedIds = project.rawInput
+            ? findRelatedRequirementIdsForConstraint(brief, con, project.rawInput)
+            : [];
+          const relatedLabels = alignedIds
+            .map((id) => resolveRequirementLabel(brief, id))
+            .filter(Boolean);
+          const itemLines: string[] = [
+            `- **${con.id.toUpperCase()} [${con.category}] ${con.statement}**`,
+            `  Impact: ${con.impact}`,
+          ];
+          if (con.evidenceQuote?.trim()) {
+            itemLines.push(
+              `  > Evidence${con.sourceDocument ? ` (${con.sourceDocument})` : ''}: "${con.evidenceQuote}"`
+            );
+          }
+          if (relatedLabels.length > 0) {
+            itemLines.push(`  Related Requirements: ${relatedLabels.join(', ')}`);
+          }
+          return itemLines;
+        })
+      : ['- No constraints recorded.']),
     '',
     '## Detected Requirement Conflicts',
     ...(conflicts.length > 0
@@ -142,9 +272,11 @@ export function formatBriefAsMarkdown(project: ClarivoProject): string {
     ...brief.riskRadar.map((dim) => `- ${dim.axis}: ${dim.score}/100 — ${dim.summary}`),
     '',
     ...activeRisks.flatMap((risk) => [
-      `- **${risk.title}** (${risk.dimension} · Severity: ${risk.severity} · Likelihood: ${risk.likelihood})`,
+      `- **${risk.title}** (${risk.dimension} · Severity: ${risk.severity} · Likelihood: ${risk.likelihood || 'Medium'})`,
       `  Mitigation: ${risk.mitigation}`,
-      `  > Evidence: "${risk.evidenceQuote}"`,
+      risk.evidenceQuote?.trim()
+        ? `  > Evidence: "${risk.evidenceQuote}"`
+        : '  > Evidence: Not provided (human review required)',
     ]),
     '',
     '## QA Acceptance Criteria & Test Case Drafts (AI-Generated Draft · Not Executed)',
@@ -166,7 +298,7 @@ export function formatBriefAsMarkdown(project: ClarivoProject): string {
   return lines.join('\n');
 }
 
-export function exportBriefToPdf(project: ClarivoProject): void {
+export function createBriefPdfDocument(project: ClarivoProject): jsPDF {
   const { brief } = project;
   const readiness = computeLiveReadiness(brief);
   const doc = new jsPDF({ orientation: 'portrait', unit: 'pt', format: 'a4' });
@@ -293,11 +425,11 @@ export function exportBriefToPdf(project: ClarivoProject): void {
     color: [45, 50, 58],
     gapAfter: 5,
   });
-  drawText('In Scope:', { size: 9.5, bold: true, gapAfter: 2 });
+  drawText('Confirmed In Scope:', { size: 9.5, bold: true, gapAfter: 2 });
   for (const item of brief.inScope) {
     drawText(`— ${item}`, { size: 9.5, indent: 10, gapAfter: 2 });
   }
-  drawText('Out of Scope / Phase 2:', {
+  drawText('Explicitly Out of Scope / Proposed Phase 2:', {
     size: 9.5,
     bold: true,
     color: [82, 88, 98],
@@ -313,20 +445,45 @@ export function exportBriefToPdf(project: ClarivoProject): void {
       });
     }
   } else {
-    drawText('— None specified', {
+    drawText('— No explicit exclusions or Phase 2 deferrals stated', {
       size: 9.5,
       indent: 10,
       color: [90, 96, 106],
       gapAfter: 4,
     });
   }
+  const pdfUnconfirmedItems = [
+    ...brief.ambiguousRequirements
+      .filter((a) => a.status === 'pending')
+      .map((a) => `${a.reqCode ? `${a.reqCode} · ` : ''}${a.title}`),
+    ...brief.missingRequirements
+      .filter((m) => m.status === 'pending')
+      .map((m) => `${m.reqCode ? `${m.reqCode} · ` : ''}${m.title}`),
+  ];
+  if (pdfUnconfirmedItems.length > 0) {
+    drawText('Unconfirmed / Requires Clarification:', {
+      size: 9.5,
+      bold: true,
+      color: [145, 95, 25],
+      gapAfter: 2,
+    });
+    for (const item of pdfUnconfirmedItems) {
+      drawText(`— ${item}`, {
+        size: 9.5,
+        indent: 10,
+        color: [95, 85, 70],
+        gapAfter: 2,
+      });
+    }
+  }
 
   const confirmed = brief.confirmedRequirements.filter((r) => r.status !== 'rejected');
   if (confirmed.length > 0) {
     drawSectionHeader(`Confirmed Requirements (${confirmed.length})`);
     for (const req of confirmed) {
+      const typeLabel = formatRequirementTypeLabel(req);
       drawText(
-        `${req.reqCode ? `${req.reqCode} ` : ''}[${req.priority}] ${req.title} — ${req.category} (${req.status} · Confidence: ${req.interpretationConfidence || 'Medium'})`,
+        `${req.reqCode ? `${req.reqCode} ` : ''}[${req.priority}] ${req.title} — ${typeLabel ? `${typeLabel} · ` : ''}${req.category} (${req.status} · Confidence: ${req.interpretationConfidence || 'Medium'})`,
         {
           size: 10,
           bold: true,
@@ -334,8 +491,27 @@ export function exportBriefToPdf(project: ClarivoProject): void {
         }
       );
       drawText(req.description, { size: 9.5, indent: 10, gapAfter: 2 });
+      if (req.acceptanceCriteria && req.acceptanceCriteria.length > 0) {
+        drawText('Acceptance Criteria:', {
+          size: 8.8,
+          bold: true,
+          indent: 10,
+          color: [45, 70, 55],
+          gapAfter: 1,
+        });
+        for (const criterion of req.acceptanceCriteria) {
+          drawText(`- ${criterion}`, {
+            size: 8.8,
+            indent: 18,
+            color: [55, 62, 70],
+            gapAfter: 1,
+          });
+        }
+      }
       drawText(
-        `Evidence (${req.evidenceStatus || 'verified_verbatim'}${req.sourceDocument ? ` · ${req.sourceDocument}` : ''}): "${req.evidenceQuote}"`,
+        req.evidenceQuote?.trim()
+          ? `Evidence (${req.evidenceStatus || 'verified_verbatim'}${req.sourceDocument ? ` · ${req.sourceDocument}` : ''}): "${req.evidenceQuote}"`
+          : 'Evidence: Not provided (human review required)',
         {
           size: 8.5,
           indent: 10,
@@ -350,23 +526,55 @@ export function exportBriefToPdf(project: ClarivoProject): void {
   if (ambiguous.length > 0) {
     drawSectionHeader(`Ambiguous Requirements (${ambiguous.length})`);
     for (const amb of ambiguous) {
-      drawText(`${amb.reqCode ? `${amb.reqCode}: ` : ''}${amb.title} (${amb.status})`, {
-        size: 10,
-        bold: true,
-        gapAfter: 2,
-      });
+      const typeLabel = formatRequirementTypeLabel(amb);
+      drawText(
+        `${amb.reqCode ? `${amb.reqCode}: ` : ''}${amb.title}${typeLabel ? ` — ${typeLabel}` : ''} (${amb.status})`,
+        {
+          size: 10,
+          bold: true,
+          gapAfter: 2,
+        }
+      );
       drawText(`Ambiguity: ${amb.ambiguityReason}`, { size: 9.5, indent: 10, gapAfter: 2 });
       drawText(`Suggested Interpretation: ${amb.suggestedInterpretation}`, {
         size: 9.5,
         indent: 10,
         gapAfter: 2,
       });
-      drawText(`Evidence: "${amb.evidenceQuote}"`, {
-        size: 8.5,
-        indent: 10,
-        color: [110, 116, 126],
-        gapAfter: 6,
-      });
+      if (
+        amb.suggestedAcceptanceCriteria &&
+        amb.suggestedAcceptanceCriteria.length > 0
+      ) {
+        drawText(
+          'Provisional Suggested Acceptance Criteria (Pending Client Confirmation):',
+          {
+            size: 8.8,
+            bold: true,
+            indent: 10,
+            color: [140, 95, 25],
+            gapAfter: 1,
+          }
+        );
+        for (const criterion of amb.suggestedAcceptanceCriteria) {
+          drawText(`- ${criterion}`, {
+            size: 8.8,
+            indent: 18,
+            color: [75, 65, 50],
+            gapAfter: 1,
+          });
+        }
+      }
+      drawText(
+        amb.evidenceQuote?.trim()
+          ? `Evidence${amb.sourceDocument ? ` (${amb.sourceDocument})` : ''}: "${amb.evidenceQuote}"`
+          : 'Evidence: Not provided (human review required)',
+        {
+          size: 8.5,
+          indent: 10,
+          color: [110, 116, 126],
+          gapAfter: 6,
+        }
+      );
     }
   }
 
@@ -374,8 +582,9 @@ export function exportBriefToPdf(project: ClarivoProject): void {
   if (missing.length > 0) {
     drawSectionHeader(`Missing Technical Requirements (${missing.length})`);
     for (const miss of missing) {
+      const typeLabel = formatRequirementTypeLabel(miss);
       drawText(
-        `${miss.reqCode ? `${miss.reqCode} ` : ''}[${miss.impact} Impact] ${miss.title} — ${miss.category} (${miss.status})`,
+        `${miss.reqCode ? `${miss.reqCode} ` : ''}[${miss.impact} Impact] ${miss.title} — ${typeLabel ? `${typeLabel} · ` : ''}${miss.category} (${miss.status})`,
         {
           size: 10,
           bold: true,
@@ -387,8 +596,99 @@ export function exportBriefToPdf(project: ClarivoProject): void {
         size: 9,
         indent: 10,
         color: [90, 96, 106],
-        gapAfter: 6,
+        gapAfter: miss.evidenceQuote?.trim() ? 2 : 6,
       });
+      if (miss.evidenceQuote?.trim()) {
+        drawText(
+          `Evidence (${miss.evidenceStatus || 'unverified_needs_review'}${miss.sourceDocument ? ` · ${miss.sourceDocument}` : ''}): "${miss.evidenceQuote}"`,
+          {
+            size: 8.5,
+            indent: 10,
+            color: [110, 116, 126],
+            gapAfter: 6,
+          }
+        );
+      }
+    }
+  }
+
+  const activeAssumptions = (brief.assumptions || []).filter(
+    (a) => a.status !== 'rejected'
+  );
+  if (activeAssumptions.length > 0) {
+    drawSectionHeader(`Project Assumptions (${activeAssumptions.length})`);
+    for (const asm of activeAssumptions) {
+      const relatedLabels = (asm.relatedRequirementIds || [])
+        .map((id) => resolveRequirementLabel(brief, id))
+        .filter(Boolean);
+      drawText(`${asm.id.toUpperCase()}: ${asm.statement} (${asm.status})`, {
+        size: 9.5,
+        bold: true,
+        gapAfter: 2,
+      });
+      drawText(`Basis: ${asm.basis}`, {
+        size: 9,
+        indent: 10,
+        color: [70, 75, 85],
+        gapAfter: 2,
+      });
+      drawText(`Risk if Wrong: ${asm.riskIfWrong}`, {
+        size: 9,
+        indent: 10,
+        color: [145, 75, 35],
+        gapAfter: relatedLabels.length > 0 ? 2 : 5,
+      });
+      if (relatedLabels.length > 0) {
+        drawText(`Related Requirements: ${relatedLabels.join(' · ')}`, {
+          size: 8.5,
+          indent: 10,
+          color: [95, 102, 112],
+          gapAfter: 5,
+        });
+      }
+    }
+  }
+
+  const constraints = brief.constraints || [];
+  if (constraints.length > 0) {
+    drawSectionHeader(`Technical & Project Constraints (${constraints.length})`);
+    for (const con of constraints) {
+      const alignedIds = project.rawInput
+        ? findRelatedRequirementIdsForConstraint(brief, con, project.rawInput)
+        : [];
+      const relatedLabels = alignedIds
+        .map((id) => resolveRequirementLabel(brief, id))
+        .filter(Boolean);
+      drawText(`${con.id.toUpperCase()} [${con.category}] ${con.statement}`, {
+        size: 9.5,
+        bold: true,
+        gapAfter: 2,
+      });
+      drawText(`Impact: ${con.impact}`, {
+        size: 9,
+        indent: 10,
+        color: [70, 75, 85],
+        gapAfter: con.evidenceQuote?.trim() || relatedLabels.length > 0 ? 2 : 5,
+      });
+      if (con.evidenceQuote?.trim()) {
+        drawText(
+          `Evidence${con.sourceDocument ? ` (${con.sourceDocument})` : ''}: "${con.evidenceQuote}"`,
+          {
+            size: 8.5,
+            indent: 10,
+            color: [110, 116, 126],
+            gapAfter: relatedLabels.length > 0 ? 2 : 5,
+          }
+        );
+      }
+      if (relatedLabels.length > 0) {
+        drawText(`Related Requirements: ${relatedLabels.join(' · ')}`, {
+          size: 8.5,
+          indent: 10,
+          color: [95, 102, 112],
+          gapAfter: 5,
+        });
+      }
     }
   }
 
@@ -486,12 +786,17 @@ export function exportBriefToPdf(project: ClarivoProject): void {
       color: [75, 80, 90],
       gapAfter: 2,
     });
-    drawText(`Evidence: "${risk.evidenceQuote}"`, {
-      size: 8.5,
-      indent: 10,
-      color: [110, 116, 126],
-      gapAfter: 5,
-    });
+    drawText(
+      risk.evidenceQuote?.trim()
+        ? `Evidence: "${risk.evidenceQuote}"`
+        : 'Evidence: Not provided (human review required)',
+      {
+        size: 8.5,
+        indent: 10,
+        color: [110, 116, 126],
+        gapAfter: 5,
+      }
+    );
   }
 
   const testCases = (brief.testCases || []).filter((t) => t.status !== 'rejected');
@@ -539,7 +844,12 @@ export function exportBriefToPdf(project: ClarivoProject): void {
     });
   }
 
-  const safeFilename = brief.projectTitle
+  return doc;
+}
+
+export function exportBriefToPdf(project: ClarivoProject): void {
+  const doc = createBriefPdfDocument(project);
+  const safeFilename = project.brief.projectTitle
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');

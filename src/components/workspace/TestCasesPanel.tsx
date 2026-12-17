@@ -9,6 +9,11 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import {
+  resolveRequirementInfo,
+  resolveRequirementLabel,
+} from '../../lib/evidence.ts';
+import { getFirebaseAuthHeaders } from '../../lib/firebase.ts';
 import type {
   AnalysisBrief,
   GeneratedTestCase,
@@ -85,9 +90,10 @@ export function TestCasesPanel({
         selectedReqId !== 'approved' && selectedReqId !== 'all'
           ? [selectedReqId]
           : undefined;
+      const authHeaders = await getFirebaseAuthHeaders();
       const response = await fetch('/api/test-cases/generate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ brief, requirementIds }),
       });
       const body = await response.json().catch(() => null);
@@ -245,6 +251,7 @@ export function TestCasesPanel({
           ) : (
             filtered.map((tc) => {
               const isEditing = editingId === tc.id;
+              const reqInfo = resolveRequirementInfo(brief, tc.relatedReqId);
               const reqMatch = reqCatalog.find((r) => r.id === tc.relatedReqId);
               return (
                 <div
@@ -367,7 +374,13 @@ export function TestCasesPanel({
                             {tc.testCaseCode}
                           </span>
                           <span className="rounded border border-white/10 bg-[#11130F] px-1.5 py-0.5 font-mono text-[10px] text-[#9EC1E6]">
-                            Linked: {tc.relatedReqCode || reqMatch?.code || tc.relatedReqId}
+                            Linked:{' '}
+                            {tc.relatedReqCode ||
+                              reqInfo?.reqCode ||
+                              reqMatch?.code ||
+                              resolveRequirementLabel(brief, tc.relatedReqId, {
+                                includeTitle: false,
+                              })}
                           </span>
                           <span className="text-[#9A9E96]">· {tc.priority}</span>
                           <span className="rounded border border-amber-400/25 bg-amber-500/10 px-1.5 py-0.5 font-mono text-[10px] text-amber-200">
@@ -390,9 +403,9 @@ export function TestCasesPanel({
                           {tc.title}
                         </h3>
 
-                        {reqMatch && (
+                        {(reqInfo || reqMatch) && (
                           <p className="text-[11px] text-[#9A9E96]">
-                            Requirement: {reqMatch.title}
+                            Requirement: {reqInfo?.title || reqMatch?.title}
                           </p>
                         )}
 

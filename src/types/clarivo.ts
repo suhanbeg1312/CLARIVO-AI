@@ -15,6 +15,30 @@ export type DeliverablePhase =
 
 export type RequirementClassification = 'Explicit' | 'Inferred' | 'Missing';
 
+export type RequirementType = 'Functional' | 'Non-Functional' | 'Constraint';
+
+export type NfrCategory =
+  | 'Security'
+  | 'Performance'
+  | 'Scalability'
+  | 'Availability'
+  | 'Compliance'
+  | 'Compatibility'
+  | 'Accessibility'
+  | 'Observability'
+  | 'Data'
+  | 'General';
+
+export type ConstraintCategory =
+  | 'Technical'
+  | 'Security'
+  | 'Compliance'
+  | 'Timeline'
+  | 'Budget'
+  | 'Operational'
+  | 'Integration'
+  | 'General';
+
 export type ConfidenceTier = 'High' | 'Medium' | 'Low';
 
 export type EvidenceVerificationStatus =
@@ -42,6 +66,9 @@ export interface ConfirmedRequirement {
   title: string;
   description: string;
   category: string;
+  requirementType?: RequirementType;
+  nfrCategory?: NfrCategory;
+  acceptanceCriteria?: string[];
   priority: PriorityLevel;
   evidenceQuote: string;
   evidenceVerified?: boolean;
@@ -57,6 +84,10 @@ export interface AmbiguousRequirement {
   reqCode?: string;
   title: string;
   description: string;
+  requirementType?: RequirementType;
+  nfrCategory?: NfrCategory;
+  acceptanceCriteria?: string[];
+  suggestedAcceptanceCriteria?: string[];
   ambiguityReason: string;
   suggestedInterpretation: string;
   evidenceQuote: string;
@@ -76,6 +107,9 @@ export interface MissingRequirement {
   rationale: string;
   impact: ImpactLevel;
   category: string;
+  requirementType?: RequirementType;
+  nfrCategory?: NfrCategory;
+  acceptanceCriteria?: string[];
   classification?: RequirementClassification;
   interpretationConfidence?: ConfidenceTier;
   evidenceQuote?: string;
@@ -238,6 +272,24 @@ export interface ProjectSuggestion {
   status: 'open' | 'done' | 'dismissed';
 }
 
+export interface BriefAssumption {
+  id: string;
+  statement: string;
+  basis: string;
+  riskIfWrong: string;
+  relatedRequirementIds?: string[];
+  status: ReviewStatus;
+}
+
+export interface BriefConstraint {
+  id: string;
+  category: ConstraintCategory | (string & {});
+  statement: string;
+  impact: string;
+  evidenceQuote?: string;
+  sourceDocument?: string;
+}
+
 export interface ReadinessBreakdown {
   clarity: number;
   completeness: number;
@@ -270,6 +322,8 @@ export interface AnalysisBrief {
   testCases?: GeneratedTestCase[];
   documents?: SourceDocumentMeta[];
   suggestions?: ProjectSuggestion[];
+  assumptions?: BriefAssumption[];
+  constraints?: BriefConstraint[];
 }
 
 export interface ClarivoProject {

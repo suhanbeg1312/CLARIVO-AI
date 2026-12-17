@@ -71,16 +71,13 @@ export function ScopeRiskRadar({
   const commitEdit = (riskId: string) => {
     if (!draftTitle.trim()) return;
     const currentRisk = risks.find((r) => r.id === riskId);
-    const nextQuote = draftEvidence.trim() || currentRisk?.evidenceQuote || '';
-    const quoteChanged = currentRisk
-      ? nextQuote !== currentRisk.evidenceQuote.trim()
-      : true;
+    const nextQuote = draftEvidence.trim();
+    const prevQuote = currentRisk ? currentRisk.evidenceQuote.trim() : '';
+    const quoteChanged = currentRisk ? nextQuote !== prevQuote : true;
 
     const evidencePatch =
       currentRisk &&
-      (quoteChanged ||
-        (!currentRisk.evidenceStatus &&
-          currentRisk.evidenceStatus !== 'scope_change_derived')) &&
+      (quoteChanged || !currentRisk.evidenceStatus) &&
       (quoteChanged || currentRisk.evidenceStatus !== 'scope_change_derived')
         ? evaluateEditedEvidence(nextQuote, rawInput ?? '', {
             kind: 'risk',
@@ -99,9 +96,7 @@ export function ScopeRiskRadar({
         ? {
             evidenceVerified: evidencePatch.evidenceVerified,
             evidenceStatus: evidencePatch.evidenceStatus,
-            ...(evidencePatch.sourceDocument
-              ? { sourceDocument: evidencePatch.sourceDocument }
-              : {}),
+            sourceDocument: evidencePatch.sourceDocument,
           }
         : {}),
     });
@@ -436,25 +431,31 @@ export function ScopeRiskRadar({
                           Mitigation: {risk.mitigation}
                         </p>
                         <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-[#7B8290]">
-                          <span className="italic">&ldquo;{risk.evidenceQuote}&rdquo;</span>
-                          {onInspectEvidence &&
-                            risk.evidenceStatus !== 'scope_change_derived' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  onInspectEvidence(
-                                    risk.evidenceQuote,
-                                    risk.evidenceStatus,
-                                    risk.sourceDocument
-                                  )
-                                }
-                                className="text-[11px] font-medium text-[#FF7135] hover:underline"
-                              >
-                                {risk.evidenceVerified === false
-                                  ? 'Check source'
-                                  : 'Verify in source'}
-                              </button>
-                            )}
+                          {risk.evidenceQuote ? (
+                            <>
+                              <span className="italic">&ldquo;{risk.evidenceQuote}&rdquo;</span>
+                              {onInspectEvidence &&
+                                risk.evidenceStatus !== 'scope_change_derived' && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      onInspectEvidence(
+                                        risk.evidenceQuote,
+                                        risk.evidenceStatus,
+                                        risk.sourceDocument
+                                      )
+                                    }
+                                    className="text-[11px] font-medium text-[#FF7135] hover:underline"
+                                  >
+                                    {risk.evidenceVerified === false
+                                      ? 'Check source'
+                                      : 'Verify in source'}
+                                  </button>
+                                )}
+                            </>
+                          ) : (
+                            <span>No evidence quote provided — human review required.</span>
+                          )}
                         </div>
                       </div>
 

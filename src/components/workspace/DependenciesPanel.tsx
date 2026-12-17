@@ -7,6 +7,8 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react';
+import { resolveRequirementInfo } from '../../lib/evidence.ts';
+import { getFirebaseAuthHeaders } from '../../lib/firebase.ts';
 import type {
   AnalysisBrief,
   DependencyRelationType,
@@ -82,22 +84,40 @@ export function DependenciesPanel({
     );
     deps.forEach((d) => {
       if (!map.has(d.sourceId)) {
-        map.set(d.sourceId, {
-          id: d.sourceId,
-          code: d.sourceId.toUpperCase().slice(0, 10),
-          label: d.sourceId,
-          status: 'pending',
-          kind: 'comp',
-        });
+        const resolved = resolveRequirementInfo(brief, d.sourceId);
+        map.set(d.sourceId, resolved
+          ? {
+              id: d.sourceId,
+              code: resolved.reqCode,
+              label: resolved.title,
+              status: 'pending',
+              kind: 'req',
+            }
+          : {
+              id: d.sourceId,
+              code: d.sourceId.toUpperCase().slice(0, 10),
+              label: d.sourceId,
+              status: 'pending',
+              kind: 'comp',
+            });
       }
       if (!map.has(d.targetId)) {
-        map.set(d.targetId, {
-          id: d.targetId,
-          code: 'COMP',
-          label: d.targetLabel || d.targetId.replace(/^comp-/, '').replace(/-/g, ' '),
-          status: 'approved',
-          kind: 'comp',
-        });
+        const resolved = resolveRequirementInfo(brief, d.targetId);
+        map.set(d.targetId, resolved
+          ? {
+              id: d.targetId,
+              code: resolved.reqCode,
+              label: resolved.title,
+              status: 'pending',
+              kind: 'req',
+            }
+          : {
+              id: d.targetId,
+              code: 'COMP',
+              label: d.targetLabel || d.targetId.replace(/^comp-/, '').replace(/-/g, ' '),
+              status: 'approved',
+              kind: 'comp',
+            });
       }
     });
     return map;
@@ -167,9 +187,10 @@ export function DependenciesPanel({
     setIsSuggesting(true);
     setError(null);
     try {
+      const authHeaders = await getFirebaseAuthHeaders();
       const response = await fetch('/api/dependencies/suggest', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({ brief }),
       });
       const body = await response.json().catch(() => null);

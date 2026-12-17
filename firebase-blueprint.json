@@ -53,7 +53,7 @@
         },
         "brief": {
           "type": "object",
-          "description": "Structured, editable requirement intelligence brief map including optional conflicts, changeProposals, dependencies, testCases, documents, and suggestions arrays."
+          "description": "Structured, editable requirement intelligence brief map including optional conflicts, changeProposals, dependencies, testCases, documents, suggestions, assumptions, and constraints arrays."
         }
       },
       "required": [

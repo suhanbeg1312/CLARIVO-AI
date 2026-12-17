@@ -17,6 +17,7 @@ import {
   parseApiErrorResponse,
 } from '../lib/apiError.ts';
 import { extractSourceDocumentSections } from '../lib/evidence.ts';
+import { getFirebaseAuthHeaders } from '../lib/firebase.ts';
 import { SAMPLE_REQUESTS } from '../lib/sampleRequests.ts';
 import type { SourceDocumentMeta } from '../types/clarivo.ts';
 
@@ -211,11 +212,12 @@ export function IntakeView({
           base64: await fileToBase64(f),
         }))
       );
+      const authHeaders = await getFirebaseAuthHeaders();
       const res = await fetchWithTimeout(
         '/api/intake/parse-files',
         {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify({ files: encoded }),
         },
         45_000

@@ -8,6 +8,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
+import { getFirebaseAuthHeaders } from '../../lib/firebase.ts';
 import type {
   AnalysisBrief,
   ChangeImpactSeverity,
@@ -64,9 +65,10 @@ export function ChangeImpactPanel({
     setIsAnalyzing(true);
     setError(null);
     try {
+      const authHeaders = await getFirebaseAuthHeaders();
       const response = await fetch('/api/change-impact', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         body: JSON.stringify({
           brief,
           proposedChange: proposedChange.trim(),

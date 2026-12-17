@@ -550,3 +550,252 @@ test('Integration — Multi-document attribution, demoted refs, highlighting, an
   const md = formatBriefAsMarkdown(project);
   assert.ok(md.includes('REQ-001') && md.includes('REQ-002'));
 });
+
+test('REQ-007 & Truncation Regression — Incomplete prefixes & mid-word fragments never receive Verified Verbatim', () => {
+  const deliverySource = [
+    '=== SOURCE DOCUMENT: logistics-spec.txt ===',
+    'The platform should record delivery completion.',
+    'The enterprise logistics platform should reliably record final delivery completion.',
+    'The platform must record timestamps, and admins can export delivery logs.',
+  ].join('\n\n');
+
+  const truncatedDelivery = 'The platform should record delivery';
+  const fullDelivery = 'The platform should record delivery completion.';
+
+  // 1. Exact REQ-007 case: truncated sentence prefix must not pass verifyQuoteMatch
+  assert.equal(verifyQuoteMatch(truncatedDelivery, deliverySource), 'none');
+  assert.equal(verifyQuoteMatch(fullDelivery, deliverySource), 'verbatim');
+  assert.equal(
+    verifyQuoteMatch('The platform should record delivery completion', deliverySource),
+    'verbatim'
+  );
+
+  // Complete independent clauses in compound sentences remain 'verbatim'
+  assert.equal(
+    verifyQuoteMatch('The platform must record timestamps', deliverySource),
+    'verbatim'
+  );
+  assert.equal(
+    verifyQuoteMatch('admins can export delivery logs.', deliverySource),
+    'verbatim'
+  );
+
+  // Long 9-word sentence dropping final content word ("completion") must not sneak in via 85% paraphrase coverage
+  assert.equal(
+    verifyQuoteMatch(
+      'The enterprise logistics platform should reliably record final delivery',
+      deliverySource
+    ),
+    'none'
+  );
+
+  // 2. Highlight span never labels truncated prefix as 'verbatim', while full sentence is 'verbatim'
+  const truncatedHighlight = findHighlightSpanInSource(deliverySource, truncatedDelivery);
+  assert.ok(truncatedHighlight);
+  assert.equal(truncatedHighlight.matchType, 'paraphrase');
+  assert.notEqual(truncatedHighlight.matchType, 'verbatim');
+
+  const fullHighlight = findHighlightSpanInSource(deliverySource, fullDelivery);
+  assert.ok(fullHighlight);
+  assert.equal(fullHighlight.matchType, 'verbatim');
+
+  // 3. Mid-word truncations are rejected everywhere
+  for (const midWord of [
+    'The platform should record deliv',
+    'latform should record delivery completion.',
+  ]) {
+    assert.equal(verifyQuoteMatch(midWord, deliverySource), 'none');
+    assert.equal(findHighlightSpanInSource(deliverySource, midWord), null);
+    assert.equal(findSourceDocumentForQuote(midWord, deliverySource), undefined);
+  }
+
+  // 4. Dropped alternative (verbatim prefix removing "or email") is rejected
+  const droppedOrEmailVerbatim =
+    'Patients should be able to register using their phone number';
+  assert.equal(verifyQuoteMatch(droppedOrEmailVerbatim, REG_SOURCE), 'none');
+  const droppedHighlight = findHighlightSpanInSource(REG_SOURCE, droppedOrEmailVerbatim);
+  assert.ok(droppedHighlight);
+  assert.equal(droppedHighlight.matchType, 'paraphrase');
+
+  // 5. Grounded partial phrase retains multi-doc attribution & non-verbatim highlighting without getting 'verbatim'
+  const multiDoc = [
+    '=== SOURCE DOCUMENT: architecture-rfp.pdf ===',
+    'All customer audit logs must be retained for 7 years with immutable write-once storage.',
+  ].join('\n\n');
+  assert.equal(
+    verifyQuoteMatch('audit logs must be retained for 7 years', multiDoc),
+    'none'
+  );
+  assert.equal(
+    findSourceDocumentForQuote('audit logs must be retained for 7 years', multiDoc),
+    'architecture-rfp.pdf'
+  );
+  const partialPhraseSpan = findHighlightSpanInSource(
+    multiDoc,
+    'audit logs must be retained for 7 years'
+  );
+  assert.ok(partialPhraseSpan);
+  assert.equal(partialPhraseSpan.matchType, 'paraphrase');
+
+  // 6. Manual evidence editing & re-verification upgrades/downgrades cleanly
+  const downgradedEdit = evaluateEditedEvidence(truncatedDelivery, deliverySource, {
+    kind: 'ambiguous',
+    previousSourceDocument: 'logistics-spec.txt',
+  });
+  assert.equal(downgradedEdit.evidenceStatus, 'unverified_needs_review');
+  assert.equal(downgradedEdit.evidenceVerified, false);
+  assert.equal(downgradedEdit.interpretationConfidence, 'Low');
+
+  const upgradedEdit = evaluateEditedEvidence(fullDelivery, deliverySource, {
+    kind: 'ambiguous',
+  });
+  assert.equal(upgradedEdit.evidenceStatus, 'verified_verbatim');
+  assert.equal(upgradedEdit.evidenceVerified, true);
+  assert.equal(upgradedEdit.sourceDocument, 'logistics-spec.txt');
+
+  // Badge renders Unverified for truncated REQ-007 edit, never Verified Verbatim
+  const unverifiedBadgeHtml = renderToStaticMarkup(
+    React.createElement(EvidenceBadges, {
+      reqCode: 'REQ-007',
+      classification: downgradedEdit.classification,
+      evidenceStatus: downgradedEdit.evidenceStatus,
+      evidenceVerified: downgradedEdit.evidenceVerified,
+      interpretationConfidence: downgradedEdit.interpretationConfidence,
+    })
+  );
+  assert.ok(unverifiedBadgeHtml.includes('Unverified · Human Review'));
+  assert.ok(!unverifiedBadgeHtml.includes('Verified Verbatim'));
+
+  // 7. Full groundBriefEvidence check across confirmed, ambiguous, risk, conflict, and constraint
+  const briefWithTruncations: AnalysisBrief = {
+    projectTitle: 'Delivery Tracking',
+    clientName: 'LogiCo',
+    executiveSummary: 'Delivery tracking brief.',
+    projectObjectives: ['Record delivery completion'],
+    targetUsers: ['Couriers', 'Admins'],
+    inScope: ['Delivery completion', 'Audit logs'],
+    outOfScope: [],
+    readinessIndex: 70,
+    readinessVerdict: 'Needs Clarification',
+    readinessRationale: 'Testing truncated quotes.',
+    readinessBreakdown: { clarity: 70, completeness: 70, feasibility: 70, alignment: 70 },
+    confirmedRequirements: [
+      {
+        id: 'req-trunc',
+        reqCode: 'REQ-001',
+        title: 'Phone Registration Only',
+        description: 'Register using phone number.',
+        category: 'Auth',
+        priority: 'Must-Have',
+        evidenceQuote: droppedOrEmailVerbatim,
+        status: 'pending',
+      },
+      {
+        id: 'req-full',
+        reqCode: 'REQ-002',
+        title: 'Record Delivery Completion',
+        description: 'Record delivery completion.',
+        category: 'Logistics',
+        priority: 'Must-Have',
+        evidenceQuote: fullDelivery,
+        status: 'pending',
+      },
+    ],
+    ambiguousRequirements: [
+      {
+        id: 'amb-req-007',
+        reqCode: 'REQ-007',
+        title: 'Incomplete delivery recording sentence',
+        description: 'Missing completion detail.',
+        ambiguityReason: 'Truncated sentence fragment.',
+        suggestedInterpretation: 'Record delivery completion event.',
+        evidenceQuote: truncatedDelivery,
+        status: 'pending',
+      },
+    ],
+    missingRequirements: [],
+    prioritisedQuestions: [],
+    functionalDeliverables: [
+      {
+        id: 'del-1',
+        title: 'Logistics MVP',
+        description: 'Delivery completion logging.',
+        acceptanceCriteria: 'Logs delivery completion.',
+        phase: 'Phase 1: Foundation',
+        completed: false,
+      },
+    ],
+    riskRadar: [
+      { axis: 'Scope Creep', score: 40, summary: 'Low' },
+      { axis: 'Technical Complexity', score: 40, summary: 'Low' },
+      { axis: 'Security & Compliance', score: 40, summary: 'Low' },
+      { axis: 'Timeline Feasibility', score: 40, summary: 'Low' },
+    ],
+    scopeRisks: [
+      {
+        id: 'risk-trunc',
+        title: 'Truncated risk quote',
+        dimension: 'Scope Creep',
+        severity: 'Medium',
+        likelihood: 'Medium',
+        mitigation: 'Verify full source sentence.',
+        evidenceQuote: truncatedDelivery,
+        status: 'pending',
+      },
+    ],
+    conflicts: [
+      {
+        id: 'conf-trunc',
+        title: 'Truncated conflict quote',
+        statementA: 'Record delivery',
+        quoteA: truncatedDelivery,
+        statementB: 'Export logs',
+        quoteB: 'admins can export delivery logs.',
+        explanation: 'Test conflict quote grounding.',
+        severity: 'Low',
+        coexistencePossible: true,
+        relatedRequirementIds: [],
+        suggestedQuestion: 'Confirm full delivery event scope.',
+        resolutionStatus: 'unresolved',
+      },
+    ],
+    constraints: [
+      {
+        id: 'con-trunc',
+        category: 'Technical',
+        statement: 'Truncated constraint',
+        impact: 'Should not pass grounding.',
+        evidenceQuote: truncatedDelivery,
+      },
+    ],
+  };
+
+  const combinedSource = `${REG_SOURCE}\n\n${deliverySource}`;
+  const grounded = groundBriefEvidence(briefWithTruncations, combinedSource);
+
+  // Truncated confirmed requirement is demoted to missing/unverified (never verified_verbatim)
+  assert.equal(grounded.confirmedRequirements.length, 1);
+  assert.equal(grounded.confirmedRequirements[0].id, 'req-full');
+  assert.equal(grounded.confirmedRequirements[0].evidenceStatus, 'verified_verbatim');
+  assert.equal(grounded.missingRequirements[0].id, 'req-trunc');
+  assert.equal(
+    grounded.missingRequirements[0].evidenceStatus,
+    'unverified_needs_review'
+  );
+  assert.equal(grounded.missingRequirements[0].evidenceVerified, false);
+
+  // Truncated ambiguous requirement (REQ-007) must NOT receive verified_verbatim
+  assert.equal(
+    grounded.ambiguousRequirements[0].evidenceStatus,
+    'unverified_needs_review'
+  );
+  assert.equal(grounded.ambiguousRequirements[0].evidenceVerified, false);
+
+  // Truncated risk, conflict quoteA, and constraint must NOT receive verified status
+  assert.equal(grounded.scopeRisks[0].evidenceStatus, 'unverified_needs_review');
+  assert.equal(grounded.scopeRisks[0].evidenceVerified, false);
+  assert.equal(grounded.conflicts?.[0].quoteAVerified, false);
+  assert.equal(grounded.conflicts?.[0].quoteBVerified, true);
+  assert.equal(grounded.constraints?.length, 0);
+});
+

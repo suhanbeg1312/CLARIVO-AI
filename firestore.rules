@@ -43,6 +43,30 @@ service cloud.firestore {
         && isValidScore(breakdown.alignment);
     }
 
+    function isValidAssumptionMap(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'statement', 'basis', 'riskIfWrong', 'status'])
+        && item.keys().hasOnly(['id', 'statement', 'basis', 'riskIfWrong', 'relatedRequirementIds', 'status'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 128
+        && item.statement is string && item.statement.size() >= 1 && item.statement.size() <= 2000
+        && item.basis is string && item.basis.size() >= 1 && item.basis.size() <= 2000
+        && item.riskIfWrong is string && item.riskIfWrong.size() >= 1 && item.riskIfWrong.size() <= 2000
+        && item.status in ['pending', 'approved', 'rejected']
+        && (!('relatedRequirementIds' in item) || (item.relatedRequirementIds is list && item.relatedRequirementIds.size() <= 100 && (item.relatedRequirementIds.size() == 0 || item.relatedRequirementIds[0] is string)));
+    }
+
+    function isValidConstraintMap(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'category', 'statement', 'impact'])
+        && item.keys().hasOnly(['id', 'category', 'statement', 'impact', 'evidenceQuote', 'sourceDocument'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 128
+        && item.category is string && item.category.size() >= 1 && item.category.size() <= 100
+        && item.statement is string && item.statement.size() >= 1 && item.statement.size() <= 2000
+        && item.impact is string && item.impact.size() >= 1 && item.impact.size() <= 2000
+        && (!('evidenceQuote' in item) || (item.evidenceQuote is string && item.evidenceQuote.size() <= 2000))
+        && (!('sourceDocument' in item) || (item.sourceDocument is string && item.sourceDocument.size() <= 260));
+    }
+
     function isValidBriefMap(brief) {
       return brief is map
         && brief.keys().hasAll([
@@ -89,7 +113,9 @@ service cloud.firestore {
           'dependencies',
           'testCases',
           'documents',
-          'suggestions'
+          'suggestions',
+          'assumptions',
+          'constraints'
         ])
         && brief.projectTitle is string && brief.projectTitle.size() >= 1 && brief.projectTitle.size() <= 200
         && brief.clientName is string && brief.clientName.size() >= 1 && brief.clientName.size() <= 200
@@ -118,7 +144,9 @@ service cloud.firestore {
         && (!('dependencies' in brief) || (brief.dependencies is list && brief.dependencies.size() <= 100))
         && (!('testCases' in brief) || (brief.testCases is list && brief.testCases.size() <= 120))
         && (!('documents' in brief) || (brief.documents is list && brief.documents.size() <= 20))
-        && (!('suggestions' in brief) || (brief.suggestions is list && brief.suggestions.size() <= 30));
+        && (!('suggestions' in brief) || (brief.suggestions is list && brief.suggestions.size() <= 30))
+        && (!('assumptions' in brief) || (brief.assumptions is list && brief.assumptions.size() <= 60 && (brief.assumptions.size() == 0 || isValidAssumptionMap(brief.assumptions[0]))))
+        && (!('constraints' in brief) || (brief.constraints is list && brief.constraints.size() <= 60 && (brief.constraints.size() == 0 || isValidConstraintMap(brief.constraints[0]))));
     }
 
     function isValidUserProject(data, userId, projectId) {

@@ -27,6 +27,7 @@ interface TraceabilityPanelProps {
     tab:
       | 'overview'
       | 'requirements'
+      | 'assumptions'
       | 'conflicts'
       | 'questions'
       | 'traceability'
