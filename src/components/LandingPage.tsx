@@ -1281,7 +1281,7 @@ export function LandingPage({
               </span>
             </div>
             <p className="mt-2 text-xs text-[#7B8290]">
-              Turn ambiguity into clarity.
+              Turn ambiguity into clarity. <span className="mx-2 text-white/20">&bull;</span> Developed by Team Shift
             </p>
           </div>
 
