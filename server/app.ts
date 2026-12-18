@@ -882,8 +882,9 @@ export async function runGeminiWithBudget<T>(options: {
   stageLabel: string;
   primaryCall: (signal: AbortSignal) => Promise<T>;
   fallbackCall?: (signal: AbortSignal) => Promise<T>;
+  inputCharCount?: number;
 }): Promise<{ result: T; stats: BudgetCallStats }> {
-  const { deadlineAt, stageLabel, primaryCall, fallbackCall } = options;
+  const { deadlineAt, stageLabel, primaryCall, fallbackCall, inputCharCount = 0 } = options;
   const stats: BudgetCallStats = {
     retries: 0,
     fallbackUsed: false,
@@ -898,9 +899,10 @@ export async function runGeminiWithBudget<T>(options: {
     );
   }
 
-  // Reserve headroom for fallback execution when budget supports both calls without starving primary.
+  // Workload-aware budget allocation: for large inputs (> 15k chars), prioritize primary execution window by omitting fallback reserve.
+  const isLargeInput = inputCharCount > 15_000;
   const fallbackReserveMs =
-    fallbackCall && usableBeforePrimary >= 12_000
+    fallbackCall && usableBeforePrimary >= 12_000 && !isLargeInput
       ? Math.min(20_000, Math.floor(usableBeforePrimary * 0.3))
       : 0;
   const primaryTimeoutMs = Math.max(MIN_CALL_BUDGET_MS, usableBeforePrimary - fallbackReserveMs);
@@ -917,9 +919,11 @@ export async function runGeminiWithBudget<T>(options: {
 
     const usableAfterFail = deadlineAt - Date.now() - RESPONSE_RESERVE_MS;
 
+    // Allow fallback on transient demand or normal input timeouts; skip fallback on large input timeouts to avoid wasting budget.
+    const allowFallback = isTransientDemand || (!isLargeInput && isAbort);
     if (
       fallbackCall &&
-      (isTransientDemand || isAbort) &&
+      allowFallback &&
       usableAfterFail - RETRY_BACKOFF_MS >= MIN_FALLBACK_BUDGET_MS
     ) {
       stats.retries += 1;
@@ -1233,65 +1237,31 @@ export async function executeAnalyzePipeline(
     .join('\n');
 
   const tGeminiStart = performance.now();
-  const [coreSettled, riskSettled] = await Promise.allSettled([
-    (async () => {
-      const t0 = performance.now();
-      const out = await runGeminiWithBudget({
-        deadlineAt,
-        stageLabel: 'Core brief extraction',
-        primaryCall: (abortSignal) =>
-          deps.generate({
-            model: PRIMARY_MODEL,
-            contents: userPrompt,
-            systemInstruction: coreSystemInstruction,
-            responseSchema: CORE_ANALYSIS_SCHEMA,
-            abortSignal,
-          }),
-        fallbackCall: (abortSignal) =>
-          deps.generate({
-            model: FALLBACK_MODEL,
-            contents: userPrompt,
-            systemInstruction: coreSystemInstruction,
-            responseSchema: CORE_ANALYSIS_SCHEMA,
-            thinkingLevel: ThinkingLevel.LOW,
-            abortSignal,
-          }),
-      });
-      return { ...out, elapsedMs: Math.round(performance.now() - t0) };
-    })(),
-    (async () => {
-      const t0 = performance.now();
-      const out = await runGeminiWithBudget({
-        deadlineAt,
-        stageLabel: 'Risk & conflict intelligence',
-        primaryCall: (abortSignal) =>
-          deps.generate({
-            model: PRIMARY_MODEL,
-            contents: userPrompt,
-            systemInstruction: riskConflictSystemInstruction,
-            responseSchema: RISK_CONFLICT_SCHEMA,
-            abortSignal,
-          }),
-        fallbackCall: (abortSignal) =>
-          deps.generate({
-            model: FALLBACK_MODEL,
-            contents: userPrompt,
-            systemInstruction: riskConflictSystemInstruction,
-            responseSchema: RISK_CONFLICT_SCHEMA,
-            thinkingLevel: ThinkingLevel.LOW,
-            abortSignal,
-          }),
-      });
-      return { ...out, elapsedMs: Math.round(performance.now() - t0) };
-    })(),
-  ]);
-  const geminiParallelMs = Math.round(performance.now() - tGeminiStart);
+  const tCore0 = performance.now();
+  const coreOutcome = await runGeminiWithBudget({
+    deadlineAt,
+    stageLabel: 'Core brief extraction',
+    inputCharCount: rawInput.length,
+    primaryCall: (abortSignal) =>
+      deps.generate({
+        model: PRIMARY_MODEL,
+        contents: userPrompt,
+        systemInstruction: coreSystemInstruction,
+        responseSchema: CORE_ANALYSIS_SCHEMA,
+        abortSignal,
+      }),
+    fallbackCall: (abortSignal) =>
+      deps.generate({
+        model: FALLBACK_MODEL,
+        contents: userPrompt,
+        systemInstruction: coreSystemInstruction,
+        responseSchema: CORE_ANALYSIS_SCHEMA,
+        thinkingLevel: ThinkingLevel.LOW,
+        abortSignal,
+      }),
+  });
+  const geminiCoreMs = Math.round(performance.now() - tCore0);
 
-  if (coreSettled.status === 'rejected') {
-    throw coreSettled.reason;
-  }
-
-  const coreOutcome = coreSettled.value;
   const coreText = (coreOutcome.result.text ?? '').trim();
   if (!coreText) {
     throw new AiResponseError(
@@ -1323,53 +1293,80 @@ export async function executeAnalyzePipeline(
   let riskRetries = 0;
   let riskFallbackUsed = false;
 
-  if (riskSettled.status === 'fulfilled') {
-    const riskOutcome = riskSettled.value;
-    riskModelUsed = riskOutcome.stats.modelUsed;
-    geminiRiskMs = riskOutcome.elapsedMs;
-    riskRetries = riskOutcome.stats.retries;
-    riskFallbackUsed = riskOutcome.stats.fallbackUsed;
-    const riskText = (riskOutcome.result.text ?? '').trim();
-    if (riskText) {
-      try {
-        const parsedRisk = JSON.parse(riskText) as Record<string, unknown>;
-        // Discard blindly guessed parallel relatedRequirementIds before merging so coincidental ID collisions
-        // (e.g., guessing req-1) cannot attach false links; groundBriefEvidence() recovers quote-backed links safely.
-        if (Array.isArray(parsedRisk.scopeRisks)) {
-          parsedRisk.scopeRisks = parsedRisk.scopeRisks.map((item) =>
-            item && typeof item === 'object'
-              ? { ...(item as Record<string, unknown>), relatedRequirementIds: [] }
-              : item
+  const remainingForRisk = deadlineAt - Date.now() - RESPONSE_RESERVE_MS;
+  if (remainingForRisk >= MIN_CALL_BUDGET_MS) {
+    try {
+      const tRisk0 = performance.now();
+      const riskOutcome = await runGeminiWithBudget({
+        deadlineAt,
+        stageLabel: 'Risk & conflict intelligence',
+        primaryCall: (abortSignal) =>
+          deps.generate({
+            model: PRIMARY_MODEL,
+            contents: userPrompt,
+            systemInstruction: riskConflictSystemInstruction,
+            responseSchema: RISK_CONFLICT_SCHEMA,
+            abortSignal,
+          }),
+        fallbackCall: (abortSignal) =>
+          deps.generate({
+            model: FALLBACK_MODEL,
+            contents: userPrompt,
+            systemInstruction: riskConflictSystemInstruction,
+            responseSchema: RISK_CONFLICT_SCHEMA,
+            thinkingLevel: ThinkingLevel.LOW,
+            abortSignal,
+          }),
+      });
+      geminiRiskMs = Math.round(performance.now() - tRisk0);
+      riskModelUsed = riskOutcome.stats.modelUsed;
+      riskRetries = riskOutcome.stats.retries;
+      riskFallbackUsed = riskOutcome.stats.fallbackUsed;
+
+      const riskText = (riskOutcome.result.text ?? '').trim();
+      if (riskText) {
+        try {
+          const parsedRisk = JSON.parse(riskText) as Record<string, unknown>;
+          if (Array.isArray(parsedRisk.scopeRisks)) {
+            parsedRisk.scopeRisks = parsedRisk.scopeRisks.map((item) =>
+              item && typeof item === 'object'
+                ? { ...(item as Record<string, unknown>), relatedRequirementIds: [] }
+                : item
+            );
+          }
+          if (Array.isArray(parsedRisk.conflicts)) {
+            parsedRisk.conflicts = parsedRisk.conflicts.map((item) =>
+              item && typeof item === 'object'
+                ? { ...(item as Record<string, unknown>), relatedRequirementIds: [] }
+                : item
+            );
+          }
+          riskJson = parsedRisk;
+        } catch {
+          partialWarnings.push(
+            'Risk & conflict intelligence returned malformed JSON; core brief was preserved.'
           );
         }
-        if (Array.isArray(parsedRisk.conflicts)) {
-          parsedRisk.conflicts = parsedRisk.conflicts.map((item) =>
-            item && typeof item === 'object'
-              ? { ...(item as Record<string, unknown>), relatedRequirementIds: [] }
-              : item
-          );
-        }
-        riskJson = parsedRisk;
-      } catch {
+      } else {
         partialWarnings.push(
-          'Risk & conflict intelligence returned malformed JSON; core brief was preserved.'
+          'Risk & conflict intelligence returned an empty payload; core brief was preserved.'
         );
       }
-    } else {
+    } catch (riskErr) {
+      const reasonMsg = riskErr instanceof Error ? riskErr.message : String(riskErr);
+      if (reasonMsg.includes('API_KEY_INVALID') || reasonMsg.includes('PERMISSION_DENIED')) {
+        throw riskErr;
+      }
       partialWarnings.push(
-        'Risk & conflict intelligence returned an empty payload; core brief was preserved.'
+        'Risk & conflict intelligence failed or timed out; core extracted brief was preserved.'
       );
     }
   } else {
-    const reasonMsg =
-      riskSettled.reason instanceof Error ? riskSettled.reason.message : String(riskSettled.reason);
-    if (reasonMsg.includes('API_KEY_INVALID') || reasonMsg.includes('PERMISSION_DENIED')) {
-      throw riskSettled.reason;
-    }
     partialWarnings.push(
-      'Risk & conflict intelligence failed or timed out; core extracted brief was preserved.'
+      'Insufficient remaining budget for Risk & conflict intelligence; core extracted brief was preserved.'
     );
   }
+  const geminiParallelMs = Math.round(performance.now() - tGeminiStart);
 
   let dependenciesList: unknown[] = [];
   let geminiDepsMs = 0;
@@ -1457,7 +1454,7 @@ export async function executeAnalyzePipeline(
     metrics: {
       coreModel: coreOutcome.stats.modelUsed,
       riskModel: riskModelUsed,
-      geminiCoreMs: coreOutcome.elapsedMs,
+      geminiCoreMs,
       geminiRiskMs,
       geminiParallelMs,
       geminiDepsMs,

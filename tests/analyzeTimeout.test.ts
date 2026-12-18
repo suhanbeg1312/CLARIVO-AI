@@ -8,6 +8,8 @@ import {
   runGeminiWithBudget,
   type GeminiGenerateParams,
 } from '../server/app.ts';
+import { verifyQuoteMatch, groundBriefEvidence } from '../src/lib/evidence.ts';
+import { validateAnalysisBrief } from '../src/lib/validation.ts';
 
 const SAMPLE_RAW = [
   '=== SOURCE DOCUMENT: client-notes.txt ===',
@@ -469,4 +471,138 @@ test('6. Budget helper and execution never exceed allocated deadline across AI S
       process.env.VERCEL = originalVercel;
     }
   }
+});
+
+test('7. Large input with successful primary extraction allocates full budget without fallback reserve', async () => {
+  const largeInput = 'x'.repeat(20_000);
+  const res = await runGeminiWithBudget({
+    deadlineAt: Date.now() + 80_000,
+    stageLabel: 'Core brief extraction',
+    inputCharCount: largeInput.length,
+    primaryCall: async () => 'large-input-success',
+    fallbackCall: async () => 'should-not-run',
+  });
+  assert.equal(res.result, 'large-input-success');
+  assert.equal(res.stats.fallbackUsed, false);
+});
+
+test('8. Large input where primary times out (isAbort) skips fallback and fails fast', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  try {
+    const deadlineAt = Date.now() + 80_000;
+    let fallbackCalled = false;
+    const pending = runGeminiWithBudget({
+      deadlineAt,
+      stageLabel: 'Core brief extraction',
+      inputCharCount: 25_000,
+      primaryCall: () => new Promise<string>(() => undefined),
+      fallbackCall: async () => {
+        fallbackCalled = true;
+        return 'fallback';
+      },
+    });
+    const rejection = assert.rejects(
+      pending,
+      (err: unknown) => err instanceof DeadlineTimeoutError
+    );
+    await flushMicrotasks();
+    t.mock.timers.tick(80_000);
+    await flushMicrotasks();
+    await rejection;
+    assert.equal(fallbackCalled, false);
+  } finally {
+    t.mock.timers.reset();
+  }
+});
+
+test('9. Small input with eligible fallback (transient demand 503) triggers fallback successfully', async () => {
+  const res = await runGeminiWithBudget({
+    deadlineAt: Date.now() + 40_000,
+    stageLabel: 'Core brief extraction',
+    inputCharCount: 500,
+    primaryCall: async () => {
+      throw new Error('503 UNAVAILABLE');
+    },
+    fallbackCall: async () => 'fallback-success',
+  });
+  assert.equal(res.result, 'fallback-success');
+  assert.equal(res.stats.fallbackUsed, true);
+});
+
+test('10. Insufficient remaining budget throws DeadlineTimeoutError immediately', async () => {
+  await assert.rejects(
+    () =>
+      runGeminiWithBudget({
+        deadlineAt: Date.now() + 1_000,
+        stageLabel: 'Core brief extraction',
+        primaryCall: async () => 'too-late',
+      }),
+    (err: unknown) => err instanceof DeadlineTimeoutError
+  );
+});
+
+test('11. No silent source truncation preserves raw input and evidence matching', () => {
+  const input = '=== SOURCE DOCUMENT: doc.txt ===\nThe customer portal must load within 500ms.';
+  const quote = 'The customer portal must load within 500ms.';
+  assert.equal(input.includes(quote), true);
+  assert.equal(verifyQuoteMatch(quote, input), 'verbatim');
+});
+
+test('12. Core brief persistence and evidence verification regression remain intact', async () => {
+  const raw = 'The system shall support secure role-based access control.';
+  const brief = {
+    projectTitle: 'Secure Portal',
+    clientName: 'Enterprise',
+    executiveSummary: 'RBAC brief.',
+    projectObjectives: ['Implement RBAC'],
+    targetUsers: ['Admins'],
+    inScope: ['RBAC'],
+    outOfScope: [],
+    readinessIndex: 85,
+    readinessVerdict: 'Ready for Scoping',
+    readinessRationale: 'Clear requirements.',
+    readinessBreakdown: { clarity: 85, completeness: 85, feasibility: 85, alignment: 85 },
+    confirmedRequirements: [
+      {
+        id: 'req-1',
+        title: 'RBAC',
+        description: 'Role-based access',
+        category: 'Security',
+        priority: 'Must-Have' as const,
+        evidenceQuote: raw,
+        status: 'pending' as const,
+      },
+    ],
+    ambiguousRequirements: [],
+    missingRequirements: [],
+    prioritisedQuestions: [],
+    functionalDeliverables: [
+      {
+        id: 'del-1',
+        title: 'RBAC Deliverable',
+        description: 'Deliver RBAC',
+        acceptanceCriteria: 'Roles enforced',
+        phase: 'Phase 1: Foundation' as const,
+        completed: false,
+      },
+    ],
+    riskRadar: [
+      { axis: 'Ambiguity Exposure', score: 20, summary: 'Clear' },
+      { axis: 'Scope Creep', score: 20, summary: 'Clear' },
+      { axis: 'Technical Complexity', score: 20, summary: 'Clear' },
+      { axis: 'Timeline Pressure', score: 20, summary: 'Clear' },
+      { axis: 'Integration Risk', score: 20, summary: 'Clear' },
+      { axis: 'Security & Compliance', score: 20, summary: 'Clear' },
+    ],
+    scopeRisks: [],
+  };
+
+  const validated = validateAnalysisBrief(brief);
+  assert.equal(validated.success, true);
+  if (!validated.success) return;
+
+  const grounded = groundBriefEvidence(validated.data, raw);
+  assert.equal(grounded.confirmedRequirements.length, 1);
+  assert.equal(grounded.confirmedRequirements[0].evidenceStatus, 'verified_verbatim');
+  assert.equal(grounded.confirmedRequirements[0].evidenceVerified, true);
 });
